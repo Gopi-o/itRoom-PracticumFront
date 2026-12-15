@@ -70,11 +70,14 @@ function toCar(row: RemoteVehicle, bookedHere: Set<string>): FleetCar | null {
 }
 
 /**
- * Reads GET /fleet. Until that route exists, the map keeps the local demo fleet.
+ * Reads GET /fleet. If the route is unavailable, the map keeps the local demo fleet
+ * and stops polling until the page is opened again.
  * Expected item: id, plate, model, kind, status free|busy, lat, lon, bearing, speed_kmh.
  */
 export function createServerFleet(): FleetFeed {
   let live = false;
+  let active = false;
+  let endpointUnavailable = false;
   let cars: FleetCar[] = [];
   const bookedHere = new Set<string>();
   const listeners = new Set<() => void>();
@@ -85,16 +88,28 @@ export function createServerFleet(): FleetFeed {
   }
 
   async function pull(): Promise<void> {
+    if (!active || endpointUnavailable) return;
+
     try {
       const payload = await apiGet<unknown>('/fleet');
+      if (!active) return;
+
       const next = rowsOf(payload).map((row) => toCar(row, bookedHere)).filter((car): car is FleetCar => car !== null);
       live = true;
       demoFleet.stop();
       cars = next;
       emit();
     } catch (error) {
+      if (!active) return;
+
       const missing = error instanceof ApiError && (error.status === 404 || error.status === 405);
-      if (!live && (missing || error instanceof ApiError || error instanceof Error)) {
+      if (missing) {
+        endpointUnavailable = true;
+        window.clearInterval(timer);
+        timer = 0;
+      }
+
+      if (!live) {
         demoFleet.start();
         emit();
       }
@@ -114,13 +129,16 @@ export function createServerFleet(): FleetFeed {
 
   return {
     start() {
-      if (timer) return;
+      if (active) return;
+      active = true;
+      endpointUnavailable = false;
       void pull();
       timer = window.setInterval(() => {
         void pull();
       }, 2000);
     },
     stop() {
+      active = false;
       window.clearInterval(timer);
       timer = 0;
       demoFleet.stop();

@@ -146,9 +146,14 @@ async function submit(): Promise<void> {
       ...(onboardingNotice ? { query: { notice: onboardingNotice } } : {}),
     });
   } catch (error) {
-    errorMessage.value = error instanceof ApiError
-      ? error.message
-      : 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.';
+    if (error instanceof ApiError) {
+      const validationMessages = Object.values(error.fieldErrors).flat();
+      errorMessage.value = validationMessages.length
+        ? [...new Set(validationMessages)].join(' ')
+        : error.message;
+    } else {
+      errorMessage.value = 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.';
+    }
   } finally {
     isSubmitting.value = false;
   }

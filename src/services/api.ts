@@ -26,7 +26,6 @@ function storedToken(): string | null {
 function responseMessage(payload: unknown, fallback: string): string {
   if (!payload || typeof payload !== 'object') return fallback;
   const record = payload as Record<string, unknown>;
-  if (typeof record.message === 'string') return record.message;
 
   const errors = record.errors;
   if (errors && typeof errors === 'object') {
@@ -36,6 +35,7 @@ function responseMessage(payload: unknown, fallback: string): string {
     if (firstError) return firstError;
   }
 
+  if (typeof record.message === 'string') return record.message;
   return fallback;
 }
 
