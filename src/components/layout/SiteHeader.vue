@@ -66,11 +66,10 @@ async function signOut(): Promise<void> {
         <a href="/#news" @click="isMenuOpen = false">Новости</a>
         <a href="/#reviews" @click="isMenuOpen = false">Отзывы</a>
         <a href="/#prices" @click="isMenuOpen = false">Цены</a>
-        <RouterLink to="/carshare" @click="isMenuOpen = false">Техника</RouterLink>
-        <RouterLink v-if="isSignedIn && activeRole === 'customer'" to="/driver-search" @click="isMenuOpen = false">Найти водителя</RouterLink>
-        <RouterLink v-if="isSignedIn && activeRole === 'driver'" to="/driver-line" @click="isMenuOpen = false">Линия</RouterLink>
+        <RouterLink v-if="!isSignedIn || activeRole === 'customer'" to="/carshare" @click="isMenuOpen = false">Заказать</RouterLink>
+        <RouterLink v-if="isSignedIn && activeRole === 'driver'" to="/driver-line" @click="isMenuOpen = false">Смена</RouterLink>
         <RouterLink v-if="isSignedIn" :to="cabinetLink" @click="isMenuOpen = false">Кабинет</RouterLink>
-        <RouterLink v-if="isSignedIn" to="/orders" @click="isMenuOpen = false">Мои заказы</RouterLink>
+        <RouterLink v-if="isSignedIn && activeRole !== 'admin'" to="/orders" @click="isMenuOpen = false">Мои заказы</RouterLink>
       </nav>
 
       <div class="header-actions">

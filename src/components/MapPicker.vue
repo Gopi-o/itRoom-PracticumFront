@@ -14,6 +14,7 @@ const mapElement = ref<HTMLDivElement | null>(null);
 const target = ref<'from' | 'to'>('from');
 const mapPoints = ref<RoutePoints>({ ...props.modelValue });
 let map: L.Map | null = null;
+let followed = false;
 let originMarker: L.CircleMarker | null = null;
 let destinationMarker: L.CircleMarker | null = null;
 let routeLine: L.Polyline | null = null;
@@ -65,6 +66,11 @@ watch(
   (points) => {
     mapPoints.value = { ...points };
     drawMarkers();
+    const next = points.from || points.to;
+    if (map && next && !followed) {
+      followed = true;
+      map.setView([next.lat, next.lng], Math.max(map.getZoom(), 14));
+    }
   },
   { deep: true },
 );
@@ -73,7 +79,11 @@ watch(() => props.route, drawRoute, { deep: true });
 onMounted(() => {
   if (!mapElement.value) return;
 
-  map = L.map(mapElement.value, { scrollWheelZoom: false }).setView([55.751, 37.618], 6);
+  const focus = props.modelValue.from || props.modelValue.to;
+  map = L.map(mapElement.value, { scrollWheelZoom: false }).setView(
+    focus ? [focus.lat, focus.lng] : [56.85281, 53.211],
+    focus ? 14 : 12,
+  );
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; OpenStreetMap',

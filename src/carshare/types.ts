@@ -33,6 +33,7 @@ export interface FleetCar {
   speedKmh: number;
   moving: boolean;
   heldByDemo: boolean;
+  driverName?: string;
 }
 
 export interface FleetFeed {

@@ -101,7 +101,7 @@ function transportImage(name: string): string {
         <p class="hero-kicker">{{ currentSlide.kicker }}</p>
         <h1>{{ currentSlide.title }}</h1>
         <p>{{ currentSlide.description }}</p>
-        <RouterLink class="button button-yellow hero-cta" to="/driver-search">
+        <RouterLink class="button button-yellow hero-cta" to="/carshare">
           Подобрать спецтехнику
           <span aria-hidden="true">→</span>
         </RouterLink>

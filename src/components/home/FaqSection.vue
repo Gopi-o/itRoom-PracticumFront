@@ -24,7 +24,7 @@ const questions = [
     <div class="faq-heading">
       <p class="eyebrow eyebrow-dark">Подскажем</p>
       <h2>Частые вопросы</h2>
-      <p>Не нашли ответ? <RouterLink to="/driver-search">Перейдите к поиску услуги.</RouterLink></p>
+      <p>Не нашли ответ? <RouterLink to="/carshare">Закажите технику на карте.</RouterLink></p>
     </div>
     <div class="faq-list">
       <details v-for="(item, index) in questions" :key="item.question" :open="index === 0">

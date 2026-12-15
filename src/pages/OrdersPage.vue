@@ -42,13 +42,22 @@ const vehicles = computed<Vehicle[]>(() => user.value?.vehicles || []);
 const createdOrderId = computed(() => String(route.query.created || ''));
 
 const statuses: Record<Order['status'], string> = {
-  searching: 'Поиск исполнителя',
-  offered: 'Предложение ожидает ответа',
-  assigned: 'Исполнитель назначен',
-  in_progress: 'Выполняется',
+  searching: 'Поиск',
+  offered: 'Ожидание от заказчика',
+  assigned: 'Водитель принял, созвонитесь',
+  in_progress: 'Водитель едет',
   completed: 'Выполнен',
   cancelled: 'Отменён',
+  paid: 'Оплачен',
 };
+
+function statusLabel(order: Order): string {
+  return order.paid_at ? 'Оплачен' : statuses[order.status];
+}
+
+function vehiclesFor(order: Order): Vehicle[] {
+  return vehicles.value.filter((vehicle) => vehicle.mode_transports_id === order.mode_transport_id);
+}
 
 function price(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
@@ -66,7 +75,12 @@ function dateLabel(value: string): string {
 
 function draftFor(order: Order): OrderDraft {
   if (!offerDrafts[order.id]) {
-    offerDrafts[order.id] = { vehicleId: '', offerPrice: null, offerDuration: null };
+    const match = vehiclesFor(order)[0];
+    offerDrafts[order.id] = {
+      vehicleId: match ? String(match.id) : '',
+      offerPrice: order.price_rub,
+      offerDuration: order.duration_minutes,
+    };
   }
   return offerDrafts[order.id];
 }
@@ -145,7 +159,7 @@ onMounted(async () => {
         <h1>Мои заказы</h1>
         <p>Следите за текущими заказами и историей выполненных перевозок.</p>
       </div>
-      <RouterLink v-if="!isDriver" class="button button-yellow" to="/driver-search">Создать заказ <span>→</span></RouterLink>
+      <RouterLink v-if="!isDriver" class="button button-yellow" to="/carshare">Заказать на карте <span>→</span></RouterLink>
       <RouterLink v-else class="button button-yellow" to="/driver-line">Заказы на линии <span>→</span></RouterLink>
     </div>
 
@@ -153,7 +167,7 @@ onMounted(async () => {
       Заказ №{{ createdOrderId }} создан и опубликован для водителей.
     </p>
     <p v-if="isLoader" class="api-capability-note">
-      Бэкенд пока не предоставляет отдельные заказы и услуги для грузчиков.
+      Здесь заказы, где клиент попросил грузчиков. Кто первый нажмёт «Взять», тот и назначен.
     </p>
 
     <div class="orders-tabs" role="tablist" aria-label="Заказы">
@@ -180,7 +194,7 @@ onMounted(async () => {
           <div class="order-card-top">
             <div>
               <span class="order-number">Заказ №{{ order.id }}</span>
-              <span class="status-chip" :class="`status-${order.status}`">{{ statuses[order.status] }}</span>
+              <span class="status-chip" :class="`status-${order.paid_at ? 'paid' : order.status}`">{{ statusLabel(order) }}</span>
             </div>
             <span class="order-date">{{ dateLabel(order.created_at) }}</span>
           </div>
@@ -197,12 +211,23 @@ onMounted(async () => {
           <div class="order-price">
             <span>Стоимость</span>
             <strong>{{ price(order.offer_price_rub ?? order.price_rub) }}</strong>
+            <small v-if="order.offer_duration_minutes">подача {{ order.offer_duration_minutes }} мин</small>
           </div>
           <p v-if="order.driver && !isDriver" class="order-person">
             Водитель: {{ order.driver.name }} {{ order.driver.surname }}
+            <a v-if="order.driver.phone" :href="`tel:${order.driver.phone}`">{{ order.driver.phone }}</a>
+            Созвонитесь и договоритесь о времени. Оплата наличными.
+          </p>
+          <p v-if="order.loader" class="order-person">
+            Грузчик: {{ order.loader.name }} {{ order.loader.surname }}
+          </p>
+          <p v-else-if="order.loaders_count" class="order-person">
+            Нужны грузчики: {{ order.loaders_count }}
           </p>
           <p v-if="order.client && isDriver" class="order-person">
             Заказчик: {{ order.client.name }} {{ order.client.surname }}
+            <a v-if="order.client.phone" :href="`tel:${order.client.phone}`">{{ order.client.phone }}</a>
+            Созвонитесь и договоритесь о времени. Оплата наличными.
           </p>
 
           <div v-if="isDriver && order.status === 'searching'" class="order-actions">
@@ -214,7 +239,7 @@ onMounted(async () => {
                 <span>Мой автомобиль</span>
                 <select v-model="draftFor(order).vehicleId" required>
                   <option value="" disabled>Выберите технику</option>
-                  <option v-for="vehicle in vehicles" :key="vehicle.id" :value="String(vehicle.id)">
+                  <option v-for="vehicle in vehiclesFor(order)" :key="vehicle.id" :value="String(vehicle.id)">
                     {{ vehicle.mark }} {{ vehicle.model }}
                   </option>
                 </select>
@@ -227,7 +252,7 @@ onMounted(async () => {
                 <span>Время, минут</span>
                 <input v-model.number="draftFor(order).offerDuration" type="number" min="1" />
               </label>
-              <button class="button button-yellow" type="submit" :disabled="isUpdating || !vehicles.length">
+              <button class="button button-yellow" type="submit" :disabled="isUpdating || !vehiclesFor(order).length">
                 {{ isUpdating ? 'Отправляем…' : 'Отправить предложение' }}
               </button>
               <RouterLink v-if="!vehicles.length" class="text-link" to="/profile">Сначала добавьте транспорт</RouterLink>
@@ -238,6 +263,9 @@ onMounted(async () => {
           </div>
           <div v-else-if="isDriver && order.status === 'in_progress'" class="order-actions">
             <button class="button button-yellow" type="button" :disabled="isUpdating" @click="updateOrder(order, 'completed')">Завершить заказ</button>
+          </div>
+          <div v-else-if="isLoader && !order.loader" class="order-actions">
+            <button class="button button-yellow" type="button" :disabled="isUpdating" @click="updateOrder(order, 'searching')">Взять заказ</button>
           </div>
           <div v-else-if="!isDriver && order.status === 'offered'" class="order-actions">
             <button class="button button-yellow" type="button" :disabled="isUpdating" @click="updateOrder(order, 'assigned')">Принять предложение</button>
@@ -259,7 +287,7 @@ onMounted(async () => {
           <div class="order-card-top">
             <div>
               <span class="order-number">Заказ №{{ order.id }}</span>
-              <span class="status-chip" :class="`status-${order.status}`">{{ statuses[order.status] }}</span>
+              <span class="status-chip" :class="`status-${order.paid_at ? 'paid' : order.status}`">{{ statusLabel(order) }}</span>
             </div>
             <strong>{{ price(order.price_rub) }}</strong>
           </div>
@@ -273,9 +301,13 @@ onMounted(async () => {
             <span>{{ order.cargo_name }}</span>
             <span>{{ dateLabel(order.created_at) }}</span>
           </div>
+          <div v-if="!isDriver && order.status === 'completed' && !order.paid_at" class="order-actions">
+            <p class="order-person">Оплата наличными при встрече.</p>
+            <button class="button button-yellow" type="button" :disabled="isUpdating" @click="updateOrder(order, 'paid')">Оплатил наличными</button>
+          </div>
         </article>
       </div>
     </div>
-    <p class="api-capability-note orders-note">В API пока нет статуса оплаты и чата. Архив включает завершённые и отменённые заказы.</p>
+    <p class="api-capability-note orders-note">Оплата наличными. После принятия заказа заказчик и водитель созваниваются и договариваются о времени.</p>
   </section>
 </template>

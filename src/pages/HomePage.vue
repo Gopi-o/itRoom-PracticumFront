@@ -56,7 +56,7 @@ async function loadReviews(): Promise<void> {
 
 function searchDrivers(payload: { from: string; to: string; transportId: string }): void {
   void router.push({
-    name: 'driver-search',
+    name: 'carshare',
     query: {
       ...(payload.from ? { from: payload.from } : {}),
       ...(payload.to ? { to: payload.to } : {}),
@@ -79,7 +79,7 @@ onMounted(() => {
     <nav class="quick-nav" aria-label="Разделы главной страницы">
       <a href="#vehicles">Найти спецтехнику</a>
       <a href="#prices">Цены</a>
-      <RouterLink to="/carshare">Техника</RouterLink>
+      <RouterLink to="/carshare">Заказать</RouterLink>
       <a href="#news">Новости</a>
       <a href="#reviews">Отзывы</a>
     </nav>

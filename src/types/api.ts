@@ -94,12 +94,20 @@ export interface Order {
   cargo_type: 'consolidated' | 'non_consolidated';
   route_from: string;
   route_to: string;
+  route_from_lat?: number | string | null;
+  route_from_lng?: number | string | null;
+  route_to_lat?: number | string | null;
+  route_to_lng?: number | string | null;
   distance_kilometers: number;
   duration_minutes: number;
   price_rub: number;
   offer_price_rub: number | null;
   offer_duration_minutes: number | null;
-  status: 'searching' | 'offered' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
+  loaders_count?: number;
+  loader_service?: string | null;
+  loader?: { name: string; surname: string; phone?: string } | null;
+  status: 'searching' | 'offered' | 'assigned' | 'in_progress' | 'completed' | 'cancelled' | 'paid';
+  paid_at?: string | null;
   created_at: string;
   route_geometry?: {
     type: 'LineString';

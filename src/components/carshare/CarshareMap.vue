@@ -1,15 +1,43 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { statusLabels, type FleetCar, type FleetFeed } from '../../carshare/types';
+import { useRouter } from 'vue-router';
+import { statusLabels, type FleetCar, type FleetFeed, type VehicleKind } from '../../carshare/types';
+import { ApiError, apiPost, getTransportTypes } from '../../services/api';
+import { authStore } from '../../stores/auth';
 import { loadYandexMaps, type YandexMap, type YandexPolyline } from '../../carshare/yandex';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   feed: FleetFeed;
   visibleIds: string[];
   selectedId: string | null;
-}>();
+  openOrder?: boolean;
+  canOrder?: boolean;
+  origin?: { lat: number; lon: number } | null;
+  destination?: { lat: number; lon: number } | null;
+  routeCoords?: number[][] | null;
+}>(), {
+  canOrder: true,
+  origin: null,
+  destination: null,
+  routeCoords: null,
+});
 
-const emit = defineEmits<{ select: [id: string] }>();
+const emit = defineEmits<{
+  select: [id: string];
+  mapClick: [point: { lat: number; lon: number }];
+}>();
+const router = useRouter();
+
+const transportByKind: Record<VehicleKind, string> = {
+  gazelle: 'Газель',
+  kamaz: '5-тонник',
+  trailer: 'Трал',
+  excavator: 'Экскаватор',
+  manipulator: 'Манипулятор',
+  evacuator: 'Эвакуатор',
+  tractor: 'Трактор',
+  pickup: 'Пикап',
+};
 
 const mapHost = ref<HTMLElement | null>(null);
 const markerHost = ref<HTMLElement | null>(null);
@@ -19,6 +47,15 @@ const errorMessage = ref('');
 const note = ref('');
 const routeInfo = ref('');
 const routeBusy = ref(false);
+const ordering = ref(false);
+const orderBusy = ref(false);
+const cargoName = ref('');
+const onePoint = ref(false);
+const dropPoint = ref<{ lat: number; lon: number } | null>(null);
+let dropMarker: HTMLElement | null = null;
+let originMarker: HTMLElement | null = null;
+let destinationMarker: HTMLElement | null = null;
+let orderRoute: YandexPolyline | null = null;
 const userPoint = ref<{ lat: number; lon: number } | null>(null);
 const nodes = new Map<string, HTMLElement>();
 let yandex: Awaited<ReturnType<typeof loadYandexMaps>> | null = null;
@@ -36,6 +73,7 @@ watch(() => props.selectedId, () => {
 });
 let map: YandexMap | null = null;
 let frame = 0;
+let resizeObserver: ResizeObserver | null = null;
 
 function project(lat: number, lon: number, rect: DOMRect): [number, number] | null {
   if (!map) return null;
@@ -111,7 +149,7 @@ function draw(): void {
     if (point) {
       const flip = point[0] > rect.width - 250;
       const x = point[0] + (flip ? -230 : 28);
-      const y = Math.min(Math.max(8, point[1] - 24), rect.height - 168);
+      const y = Math.min(Math.max(8, point[1] - 24), rect.height - (ordering.value ? 340 : 168));
       popup.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     }
   }
@@ -125,6 +163,25 @@ function draw(): void {
     userMarker.hidden = !point;
     if (point) userMarker.style.transform = `translate3d(${point[0]}px, ${point[1]}px, 0)`;
   }
+  if (dropMarker) {
+    const point = dropPoint.value ? project(dropPoint.value.lat, dropPoint.value.lon, rect) : null;
+    dropMarker.hidden = !point;
+    if (point) dropMarker.style.transform = `translate3d(${point[0]}px, ${point[1]}px, 0)`;
+  }
+  placePin(originMarker, props.origin, rect);
+  placePin(destinationMarker, props.destination, rect);
+}
+
+function placePin(node: HTMLElement | null, point: { lat: number; lon: number } | null | undefined, rect: DOMRect): void {
+  if (!node) return;
+  const projected = point ? project(point.lat, point.lon, rect) : null;
+  const inside = projected
+    && projected[0] >= 8
+    && projected[1] >= 8
+    && projected[0] <= rect.width - 8
+    && projected[1] <= rect.height - 8;
+  node.hidden = !inside;
+  if (inside && projected) node.style.transform = `translate3d(${projected[0]}px, ${projected[1]}px, 0)`;
 }
 
 function panTo(lat: number, lon: number, zoom?: number): void {
@@ -234,9 +291,76 @@ async function buildRoute(): Promise<void> {
 
 function orderSelected(): void {
   const car = selectedCar.value;
-  if (!car || !props.feed.book(car.id)) return;
-  note.value = 'Техника занята и поехала по маршруту.';
+  if (!car || car.status !== 'free') return;
+  if (!authStore.state.token) {
+    void router.push({ name: 'login', query: { redirect: `/carshare?fleet=${car.id}` } });
+    return;
+  }
+  ordering.value = true;
+  note.value = onePoint.value
+    ? 'Машина останется на месте, пока заявка не отправлена.'
+    : 'Кликните по карте, куда её подать. Пока заявка не отправлена, машина свободна.';
 }
+
+async function submitOrder(): Promise<void> {
+  const car = selectedCar.value;
+  if (!car || car.status !== 'free' || orderBusy.value) return;
+  if (!onePoint.value && !dropPoint.value) {
+    note.value = 'Сначала кликните по карте, куда подать технику.';
+    return;
+  }
+  orderBusy.value = true;
+  note.value = '';
+  try {
+    const types = await getTransportTypes();
+    const transport = types.find((item) => item.name === transportByKind[car.kind]);
+    if (!transport) {
+      note.value = 'Для этой техники нет тарифа.';
+      return;
+    }
+    const target = onePoint.value ? { lat: car.lat, lon: car.lon } : dropPoint.value!;
+    const fromLabel = `Ижевск, ${car.model} ${car.plate}`;
+    await apiPost('/orders', {
+      cargo_name: cargoName.value.trim(),
+      mode_transport_id: transport.id,
+      single_location: onePoint.value,
+      route_from: fromLabel,
+      route_to: onePoint.value ? fromLabel : 'Ижевск, точка на карте',
+      route_from_lat: car.lat,
+      route_from_lng: car.lon,
+      route_to_lat: target.lat,
+      route_to_lng: target.lon,
+      fleet_unit_id: Number(car.id),
+    });
+    ordering.value = false;
+    note.value = 'Заявка создана. Теперь машина занята. Статус — в «Мои заказы».';
+  } catch (error) {
+    note.value = error instanceof ApiError ? error.message : 'Заявку не удалось отправить, машина всё ещё свободна.';
+  } finally {
+    orderBusy.value = false;
+  }
+}
+
+watch(() => props.routeCoords, (coords) => {
+  if (!map || !yandex) return;
+  if (orderRoute) {
+    map.geoObjects.remove(orderRoute);
+    orderRoute = null;
+  }
+  if (!coords || coords.length < 2) return;
+  orderRoute = new yandex.Polyline(coords, {}, {
+    strokeColor: '#1d4ed8',
+    strokeWidth: 5,
+    strokeOpacity: 0.85,
+  });
+  map.geoObjects.add(orderRoute);
+}, { deep: true });
+
+watch(() => props.selectedId, () => {
+  ordering.value = Boolean(props.openOrder && selectedCar.value?.status === 'free');
+  dropPoint.value = null;
+  note.value = '';
+});
 
 function releaseSelected(): void {
   const car = selectedCar.value;
@@ -266,6 +390,29 @@ onMounted(async () => {
       yandexMapDisablePoiInteractivity: true,
     });
     map.controls.add('zoomControl', { size: 'small', position: { right: 12, top: 12 } });
+    const fit = () => map?.container.fitToViewport();
+    requestAnimationFrame(fit);
+    setTimeout(fit, 250);
+    resizeObserver = new ResizeObserver(fit);
+    if (mapHost.value) resizeObserver.observe(mapHost.value);
+    map.events.add('click', (event) => {
+      const coords = event.get('coords');
+      const point = { lat: coords[0], lon: coords[1] };
+      emit('mapClick', point);
+      if (!ordering.value || onePoint.value) return;
+      dropPoint.value = point;
+      note.value = 'Точка подачи отмечена. Можно подтверждать заказ.';
+    });
+    originMarker = document.createElement('div');
+    originMarker.className = 'drop-marker';
+    originMarker.hidden = true;
+    originMarker.innerHTML = '<span>А</span>';
+    destinationMarker = document.createElement('div');
+    destinationMarker.className = 'drop-marker';
+    destinationMarker.hidden = true;
+    destinationMarker.innerHTML = '<span>Б</span>';
+    markerHost.value.append(originMarker, destinationMarker);
+    dropMarker = destinationMarker;
     frame = requestAnimationFrame(draw);
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'Карта не открылась.';
@@ -275,10 +422,12 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
   cancelAnimationFrame(frame);
   if (watchId) navigator.geolocation.clearWatch(watchId);
   clearRoute();
   userMarker?.remove();
+  dropMarker?.remove();
   nodes.forEach((node) => node.remove());
   nodes.clear();
   map?.destroy();
@@ -295,12 +444,13 @@ onBeforeUnmount(() => {
     <div class="carshare-float">
       <slot />
     </div>
-    <article v-if="selectedCar" ref="popupEl" class="fleet-popup" :data-status="selectedCar.status">
+    <article v-if="selectedCar" ref="popupEl" class="fleet-popup" :class="{ 'is-ordering': ordering }" :data-status="selectedCar.status">
       <button class="fleet-popup-close" type="button" aria-label="Закрыть" @click="emit('select', '')">×</button>
       <img :src="selectedCar.image" :alt="selectedCar.kindLabel" />
       <div>
         <strong>{{ selectedCar.model }}</strong>
         <p>{{ selectedCar.plate }}</p>
+        <p v-if="selectedCar.driverName">Водитель {{ selectedCar.driverName }}</p>
         <p class="fleet-popup-status">{{ statusLabels[selectedCar.status] }}</p>
         <p>{{ selectedCar.specs.join(' · ') }}</p>
         <p>{{ selectedCar.priceLabel }} · {{ selectedCar.landingLabel }}</p>
@@ -309,10 +459,26 @@ onBeforeUnmount(() => {
         <button class="button button-outline" type="button" :disabled="routeBusy" @click="buildRoute">
           {{ routeBusy ? 'Строим…' : 'Маршрут' }}
         </button>
-        <button v-if="selectedCar.heldByDemo" class="button button-outline" type="button" @click="releaseSelected">Освободить</button>
-        <button v-else class="button button-yellow" type="button" :disabled="selectedCar.status !== 'free'" @click="orderSelected">
-          {{ selectedCar.status === 'free' ? 'Заказать' : 'Занята' }}
-        </button>
+        <form v-if="canOrder && ordering" class="fleet-order" @submit.prevent="submitOrder">
+          <label>
+            Что везти
+            <input v-model="cargoName" required maxlength="255" placeholder="Мебель, стройматериалы" />
+          </label>
+          <label class="fleet-order-check">
+            <input v-model="onePoint" type="checkbox" />
+            Работа на месте машины
+          </label>
+          <button class="button button-yellow" type="submit" :disabled="orderBusy">
+            {{ orderBusy ? 'Отправляем…' : 'Подтвердить заказ' }}
+          </button>
+          <button class="button button-outline" type="button" @click="ordering = false">Назад</button>
+        </form>
+        <template v-else-if="canOrder">
+          <button v-if="selectedCar.heldByDemo" class="button button-outline" type="button" @click="releaseSelected">Освободить</button>
+          <button v-else class="button button-yellow" type="button" :disabled="selectedCar.status !== 'free'" @click="orderSelected">
+            {{ selectedCar.status === 'free' ? 'Заказать' : 'Занята' }}
+          </button>
+        </template>
       </div>
     </article>
   </div>

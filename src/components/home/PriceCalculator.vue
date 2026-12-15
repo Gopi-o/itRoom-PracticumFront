@@ -59,8 +59,8 @@ onMounted(loadPrices);
       <div class="price-intro">
         <p class="eyebrow">Понятно до начала поездки</p>
         <h2>Калькулятор стоимости</h2>
-        <p>Укажите маршрут и параметры перевозки — стоимость рассчитается при отправке заказа.</p>
-        <RouterLink class="button button-outline" to="/calculator">Открыть калькулятор <span>→</span></RouterLink>
+        <p>Цены ниже. Сам заказ оформляется на одной карте.</p>
+        <RouterLink class="button button-outline" to="/carshare">Заказать на карте <span>→</span></RouterLink>
       </div>
 
       <div class="calculator-card calculator-preview">
@@ -77,8 +77,8 @@ onMounted(loadPrices);
           <label class="form-field"><span>Тип транспорта</span><select disabled><option>Выберите спецтехнику</option></select></label>
           <label class="form-field"><span>Дата и время</span><input disabled placeholder="Выберите время" /></label>
         </div>
-        <RouterLink class="button button-yellow calculator-submit" to="/calculator">
-          Перейти к расчёту <span>→</span>
+        <RouterLink class="button button-yellow calculator-submit" to="/carshare">
+          Заказать на карте <span>→</span>
         </RouterLink>
         <div class="tariff-preview" aria-live="polite">
           <p class="tariff-heading">Базовые тарифы</p>

@@ -21,6 +21,7 @@ interface RemoteVehicle {
   longitude?: number;
   bearing?: number;
   speed_kmh?: number;
+  driver_name?: string;
 }
 
 const knownKinds = new Set<VehicleKind>(vehicleKinds.map((item) => item.kind));
@@ -64,6 +65,7 @@ function toCar(row: RemoteVehicle, bookedHere: Set<string>): FleetCar | null {
     speedKmh: Number.isFinite(speed) ? speed : 0,
     moving: status === 'busy' && speed > 0,
     heldByDemo: bookedHere.has(id),
+    driverName: row.driver_name || undefined,
   };
 }
 

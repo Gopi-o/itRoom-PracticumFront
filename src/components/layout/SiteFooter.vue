@@ -23,7 +23,7 @@ const home = computed(() => (isAccountRole(role.value) ? roleHome(role.value) : 
         <a href="/#news">Новости</a>
         <a href="/#reviews">Отзывы</a>
         <a href="/#prices">Цены</a>
-        <RouterLink to="/carshare">Техника</RouterLink>
+        <RouterLink to="/carshare">Заказать</RouterLink>
       </nav>
 
       <div class="footer-contact">
@@ -37,7 +37,8 @@ const home = computed(() => (isAccountRole(role.value) ? roleHome(role.value) : 
         <span class="footer-label">Личный кабинет</span>
         <template v-if="home">
           <RouterLink :to="home">Кабинет</RouterLink>
-          <RouterLink :to="`${home}/orders`">Заказы</RouterLink>
+          <RouterLink :to="role === 'customer' ? '/orders' : `${home}/orders`">{{ role === 'customer' ? 'Мои заказы' : 'Заказы' }}</RouterLink>
+          <RouterLink v-if="role === 'customer'" to="/carshare">Заказать</RouterLink>
           <RouterLink v-if="role === 'customer'" :to="`${home}/wallet`">Избранное</RouterLink>
           <RouterLink v-else-if="role === 'driver' || role === 'loader'" :to="`${home}/wallet`">Кошелёк</RouterLink>
         </template>

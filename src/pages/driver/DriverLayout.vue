@@ -6,7 +6,7 @@ const items = [
   { to: '/cabinet/driver/orders', label: 'Заказы' },
   { to: '/cabinet/driver/fleet', label: 'Техника' },
   { to: '/cabinet/driver/wallet', label: 'Кошелёк' },
-  { to: '/driver-line', label: 'Линия' },
+  { to: '/driver-line', label: 'Карта смены' },
 ];
 </script>
 

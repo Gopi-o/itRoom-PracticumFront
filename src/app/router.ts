@@ -6,8 +6,6 @@ import SiteLayout from './layouts/SiteLayout.vue';
 import HomePage from '../pages/HomePage.vue';
 import LoginPage from '../pages/LoginPage.vue';
 import RegistrationPage from '../pages/RegistrationPage.vue';
-import CalculatorPage from '../pages/CalculatorPage.vue';
-import DriverSearchPage from '../pages/DriverSearchPage.vue';
 import DriverLinePage from '../pages/DriverLinePage.vue';
 import OrdersPage from '../pages/OrdersPage.vue';
 import ProfilePage from '../pages/ProfilePage.vue';
@@ -47,14 +45,9 @@ export const router = createRouter({
         { path: '', name: 'home', component: HomePage },
         { path: 'login', name: 'login', component: LoginPage },
         { path: 'register', name: 'register', component: RegistrationPage },
-        { path: 'calculator', name: 'calculator', component: CalculatorPage },
         { path: 'carshare', name: 'carshare', component: CarsharePage },
-        {
-          path: 'driver-search',
-          name: 'driver-search',
-          component: DriverSearchPage,
-          meta: { requiresAuth: true, requiredRole: 'customer' },
-        },
+        { path: 'calculator', redirect: { name: 'carshare' } },
+        { path: 'driver-search', redirect: (to) => ({ name: 'carshare', query: to.query }) },
         {
           path: 'driver-line',
           name: 'driver-line',

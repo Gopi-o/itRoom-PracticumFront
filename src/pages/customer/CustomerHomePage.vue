@@ -41,7 +41,7 @@ onMounted(() => {
         <h2>Перевозки</h2>
         <p>Заявка, выбор исполнителя и оплата собраны в этом кабинете. Новый заказ не мешает уже открытым.</p>
       </div>
-      <RouterLink class="button button-yellow" to="/driver-search">Новый заказ</RouterLink>
+      <RouterLink class="button button-yellow" to="/carshare">Заказать на карте</RouterLink>
     </div>
 
     <div class="cabinet-metrics">
@@ -72,7 +72,7 @@ onMounted(() => {
         <li>Водитель предлагает цену и время. Вы принимаете предложение или ищете другой вариант.</li>
         <li>Выполненный и оплаченный заказ уходит в архив.</li>
       </ol>
-      <RouterLink class="text-link" to="/cabinet/customer/orders">Открыть заказы</RouterLink>
+      <RouterLink class="text-link" to="/orders">Мои заказы</RouterLink>
     </section>
   </section>
 </template>

@@ -17,6 +17,11 @@ const points = ref<RoutePoints>({ from: null, to: null });
 const routeFrom = ref(typeof route.query.from === 'string' ? route.query.from : '');
 const routeTo = ref(typeof route.query.to === 'string' ? route.query.to : '');
 const transportId = ref(typeof route.query.transport_id === 'string' ? route.query.transport_id : '');
+const fleetId = typeof route.query.fleet === 'string' ? route.query.fleet : '';
+const fleetPlate = typeof route.query.plate === 'string' ? route.query.plate : '';
+const fleetModel = typeof route.query.model === 'string' ? route.query.model : '';
+const fleetLat = Number(route.query.lat);
+const fleetLon = Number(route.query.lon);
 const cargoName = ref('');
 const cargoType = ref<'consolidated' | 'non_consolidated'>('consolidated');
 const singleLocation = ref(false);
@@ -31,6 +36,20 @@ async function loadTransports(): Promise<void> {
   catalogError.value = '';
   try {
     transports.value = await getTransportTypes();
+    const wantedName = typeof route.query.transport_name === 'string' ? route.query.transport_name : '';
+    if (!transportId.value && wantedName) {
+      const match = transports.value.find((item) => item.name === wantedName);
+      if (match) transportId.value = String(match.id);
+    }
+    if (fleetPlate && !routeFrom.value) {
+      routeFrom.value = `Ижевск, техника ${fleetPlate}`;
+    }
+    if (Number.isFinite(fleetLat) && Number.isFinite(fleetLon)) {
+      points.value = {
+        ...points.value,
+        from: { lat: fleetLat, lng: fleetLon },
+      };
+    }
   } catch (error) {
     catalogError.value = error instanceof Error ? error.message : 'Не удалось загрузить каталог техники.';
   } finally {
@@ -91,6 +110,7 @@ async function submitOrder(): Promise<void> {
       route_from_lng: origin.lng,
       route_to_lat: destination.lat,
       route_to_lng: destination.lng,
+      ...(fleetId ? { fleet_unit_id: Number(fleetId) } : {}),
     });
 
     await router.push({ name: 'orders', query: { created: String(response.order.id) } });
@@ -112,13 +132,16 @@ onMounted(loadTransports);
       <div>
         <p class="eyebrow eyebrow-dark">Заказ перевозки</p>
         <h1>Найти водителя</h1>
-        <p>Создайте заявку — она появится в списке заказов доступных водителям.</p>
+        <p>Заявка уходит водителям на линии. Можно открыть несколько заказов на разную технику.</p>
       </div>
       <RouterLink class="button button-outline" to="/orders">Мои заказы</RouterLink>
     </div>
 
     <div class="workspace-grid">
       <form class="workspace-card order-form" @submit.prevent="submitOrder">
+        <p v-if="fleetPlate" class="success-banner">
+          Выбрана техника с карты: {{ fleetModel }} · {{ fleetPlate }}. Укажите, что везти и куда подать.
+        </p>
         <div class="form-section-heading">
           <h2>Параметры заказа</h2>
           <span>Поля с * обязательны</span>
@@ -176,8 +199,8 @@ onMounted(loadTransports);
         </div>
         <MapPicker v-model="points" />
         <div class="api-capability-note">
-          <strong>После отправки</strong>
-          <p>Заказ будет создан со статусом «Поиск». Бэкенд ограничивает заказчика одним активным заказом; список водителей поблизости и чат пока не поддерживаются.</p>
+          <strong>Точки на карте Ижевска</strong>
+          <p>Сначала «А — отправление», потом «Б — доставка». Карта открыта на Ижевске. Заказ с интерактивной техники удобнее оформлять на странице «Техника».</p>
         </div>
       </aside>
     </div>

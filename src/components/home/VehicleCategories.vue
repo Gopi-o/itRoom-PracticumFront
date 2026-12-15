@@ -28,7 +28,7 @@ function transportImage(transport: TransportType, index: number): string {
         <p class="eyebrow eyebrow-dark">Подберём подходящую машину</p>
         <h2>Выберите спецтехнику</h2>
       </div>
-      <RouterLink class="text-link" to="/driver-search">Все услуги <span>→</span></RouterLink>
+      <RouterLink class="text-link" to="/carshare">Все машины на карте <span>→</span></RouterLink>
     </div>
 
     <p v-if="loading" class="inline-state" role="status">Загружаем каталог транспорта…</p>
@@ -41,7 +41,7 @@ function transportImage(transport: TransportType, index: number): string {
       <article v-for="(transport, index) in transports.slice(0, 4)" :key="transport.id" class="vehicle-card">
         <RouterLink
           class="vehicle-card-link"
-          :to="{ name: 'driver-search', query: { transport_id: transport.id, transport_name: transport.name } }"
+          :to="{ name: 'carshare', query: { transport_name: transport.name } }"
         >
           <h3>{{ transport.name }}</h3>
           <div class="vehicle-image">
