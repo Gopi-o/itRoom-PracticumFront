@@ -6,7 +6,6 @@ import { vehicleKinds } from '../carshare/catalog';
 import { cityCenter } from '../carshare/routes';
 import { fleet } from '../carshare/remoteFleet';
 import { type VehicleKind } from '../carshare/types';
-import { addressAt } from '../carshare/yandex';
 import { ApiError, apiPost, getPriceLists, getTransportTypes } from '../services/api';
 import { authStore } from '../stores/auth';
 import type { PriceList, TransportType } from '../types/api';
@@ -130,14 +129,7 @@ function onMapClick(point: { lat: number; lon: number }): void {
   } else {
     destination.value = point;
   }
-  field.value = 'Определяем адрес…';
-  void addressAt(point.lat, point.lon)
-    .then((line) => {
-      field.value = line || `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`;
-    })
-    .catch(() => {
-      field.value = `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`;
-    });
+  field.value = `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`;
   void drawRoad();
 }
 
@@ -182,8 +174,8 @@ async function confirmOrder(): Promise<void> {
     orderError.value = 'Напишите, что нужно перевезти.';
     return;
   }
-  if (!fromAddress.value.trim() || fromAddress.value === 'Определяем адрес…') {
-    orderError.value = 'Дождитесь адреса точки А.';
+  if (!fromAddress.value.trim()) {
+    orderError.value = 'Укажите адрес или выберите точку А на карте.';
     return;
   }
   if (!scheduledAt.value) {

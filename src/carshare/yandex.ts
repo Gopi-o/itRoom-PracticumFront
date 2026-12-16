@@ -46,28 +46,6 @@ declare global {
   }
 }
 
-function shortAddress(data: { display_name?: string; address?: Record<string, string> }): string {
-  const place = data.address || {};
-  const street = [place.road || place.pedestrian || place.neighbourhood, place.house_number].filter(Boolean).join(', ');
-  const city = place.city || place.town || place.village || place.city_district || place.state;
-  const line = [city, street].filter(Boolean).join(', ');
-  return line || data.display_name || '';
-}
-
-export async function addressAt(lat: number, lon: number): Promise<string> {
-  try {
-    const maps = await loadYandexMaps();
-    const result = await maps.geocode([lat, lon]);
-    const line = result.geoObjects.get(0)?.getAddressLine()?.trim();
-    if (line) return line;
-  } catch {
-    // Яндекс не ответил — ниже запасной адрес.
-  }
-  const response = await fetch(`/nominatim/reverse?format=jsonv2&accept-language=ru&lat=${lat}&lon=${lon}`);
-  if (!response.ok) return '';
-  return shortAddress(await response.json() as { display_name?: string; address?: Record<string, string> });
-}
-
 export function loadYandexMaps(): Promise<YandexNamespace> {
   const existing = window.ymaps;
   if (existing) return new Promise((resolve) => existing.ready(() => resolve(existing)));
