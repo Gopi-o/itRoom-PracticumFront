@@ -136,8 +136,8 @@
   gap: 7px;
   padding: 9px;
   background: #fff;
-  color: #777;
-  font-size: 9px;
+  color: #444;
+  font-size: 14px;
 }
 
 .map-picker-toolbar button {
@@ -148,9 +148,9 @@
   border: 1px solid #e4e4e4;
   border-radius: 3px;
   background: #fff;
-  color: #555;
+  color: #222;
   cursor: pointer;
-  font-size: 9px;
+  font-size: 14px;
 }
 
 .map-picker-toolbar button.active {
@@ -783,8 +783,8 @@
   border: 1px solid #e6e6e6;
   border-radius: 4px;
   cursor: pointer;
-  color: #777;
-  font-size: 9px;
+  color: #333;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -840,7 +840,67 @@
 }
 
 .calculator-disabled-submit {
-  min-width: 230px;
+  width: 100%;
+  min-width: 0;
+}
+
+.calculator-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  margin-top: 16px;
+  align-items: stretch;
+}
+
+.calculator-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 22px;
+  margin-bottom: 8px;
+}
+
+.calculator-loaders {
+  width: 110px;
+  margin: 0;
+}
+
+.cargo-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cargo-pills label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #e6e6e6;
+  border-radius: 999px;
+  cursor: pointer;
+  color: #333;
+  font-size: 14px;
+}
+
+.cargo-pills label.selected {
+  border-color: #d3b000;
+  background: #fffbed;
+}
+
+.cargo-pills input {
+  width: 16px;
+  min-height: 16px;
+  margin: 0;
+  accent-color: #e2bd00;
+}
+
+.calculator-pay-note {
+  margin: 4px 0 0;
+  color: #666;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .calculator-map-column {
@@ -859,7 +919,7 @@
 }
 
 .calculator-route-card .map-picker {
-  height: 410px;
+  height: 520px;
 }
 
 .calculator-route-card .map-coordinates {
@@ -1013,13 +1073,24 @@
 
 .calculator-summary h2 {
   margin: 0;
-  font-size: 16px;
+  color: #171717;
+  font-size: 22px;
 }
 
 .calculator-summary > p {
-  color: #777;
-  font-size: 10px;
-  line-height: 1.55;
+  margin: 0;
+  color: #555;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.calculator-board .summary-row {
+  font-size: 15px;
+}
+
+.calculator-board .summary-row strong {
+  color: #171717;
+  font-size: 16px;
 }
 
 .summary-row {
@@ -1151,8 +1222,13 @@
     grid-template-columns: 1fr;
   }
 
+  .calculator-board,
   .calculator-map-column {
     grid-template-columns: 1fr;
+  }
+
+  .calculator-route-card .map-picker {
+    height: 380px;
   }
 
   .map-card {

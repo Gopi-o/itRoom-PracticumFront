@@ -37,6 +37,13 @@ export default defineConfig(({ mode }) => {
           secure: true,
           rewrite: (path: string) => path.replace(/^\/osrm/, ''),
         },
+        '/nominatim': {
+          target: 'https://nominatim.openstreetmap.org',
+          changeOrigin: true,
+          secure: true,
+          rewrite: (path: string) => path.replace(/^\/nominatim/, ''),
+          headers: { 'User-Agent': 'YastrebLocal/1.0 (order map)' },
+        },
       },
     },
   };
