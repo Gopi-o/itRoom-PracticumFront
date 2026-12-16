@@ -1,5 +1,6 @@
 interface YandexProjection {
   toGlobalPixels(coords: number[], zoom: number): number[];
+  fromGlobalPixels(globalPixels: number[], zoom: number): number[];
 }
 
 export interface YandexMap {
@@ -8,17 +9,22 @@ export interface YandexMap {
   setCenter(center: number[], zoom?: number, options?: { duration?: number }): void;
   setBounds(bounds: number[][], options?: { zoomMargin?: number; checkZoomRange?: boolean }): void;
   options: { get(name: string): YandexProjection | undefined };
+  getGlobalPixelCenter(): number[];
   converter: { globalToPage(globalPixels: number[]): number[] };
   controls: { add(name: string, options?: object): void };
-  events: { add(name: string, handler: (event: { get(name: string): number[] }) => void): void };
+  events: { add(name: string, handler: (event: { get(name: string): unknown }) => void): void };
   geoObjects: {
-    add(object: YandexPolyline): void;
-    remove(object: YandexPolyline): void;
+    add(object: YandexGeoObject): void;
+    remove(object: YandexGeoObject): void;
   };
-  container: { fitToViewport(): void };
+  container: { fitToViewport(): void; getSize(): number[] };
 }
 
-export interface YandexPolyline {
+export interface YandexGeoObject {
+  geometry?: { getBounds(): number[][] | null };
+}
+
+export interface YandexPolyline extends YandexGeoObject {
   geometry: { getBounds(): number[][] | null };
 }
 
@@ -30,6 +36,7 @@ interface YandexNamespace {
   ready(done: () => void): void;
   Map: new (element: HTMLElement, state: object, options?: object) => YandexMap;
   Polyline: new (coords: number[][], properties?: object, options?: object) => YandexPolyline;
+  Placemark: new (coords: number[], properties?: object, options?: object) => YandexGeoObject;
   geocode(request: number[] | string): Promise<YandexGeocodeResult>;
 }
 
@@ -39,10 +46,26 @@ declare global {
   }
 }
 
+function shortAddress(data: { display_name?: string; address?: Record<string, string> }): string {
+  const place = data.address || {};
+  const street = [place.road || place.pedestrian || place.neighbourhood, place.house_number].filter(Boolean).join(', ');
+  const city = place.city || place.town || place.village || place.city_district || place.state;
+  const line = [city, street].filter(Boolean).join(', ');
+  return line || data.display_name || '';
+}
+
 export async function addressAt(lat: number, lon: number): Promise<string> {
-  const maps = await loadYandexMaps();
-  const result = await maps.geocode([lat, lon]);
-  return result.geoObjects.get(0)?.getAddressLine()?.trim() || '';
+  try {
+    const maps = await loadYandexMaps();
+    const result = await maps.geocode([lat, lon]);
+    const line = result.geoObjects.get(0)?.getAddressLine()?.trim();
+    if (line) return line;
+  } catch {
+    // Яндекс не ответил — ниже запасной адрес.
+  }
+  const response = await fetch(`/nominatim/reverse?format=jsonv2&accept-language=ru&lat=${lat}&lon=${lon}`);
+  if (!response.ok) return '';
+  return shortAddress(await response.json() as { display_name?: string; address?: Record<string, string> });
 }
 
 export function loadYandexMaps(): Promise<YandexNamespace> {

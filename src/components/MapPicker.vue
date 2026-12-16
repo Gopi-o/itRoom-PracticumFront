@@ -58,6 +58,7 @@ function drawMarkers(): void {
 function selectPoint(point: MapPoint): void {
   mapPoints.value = { ...mapPoints.value, [target.value]: point };
   emit('update:modelValue', mapPoints.value);
+  if (target.value === 'from' && !mapPoints.value.to) target.value = 'to';
   drawMarkers();
 }
 

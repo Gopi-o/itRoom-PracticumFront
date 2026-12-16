@@ -368,11 +368,6 @@
   height: 100%;
 }
 
-.carshare-map [class*='ground-pane'] {
-  width: 100% !important;
-  height: 100% !important;
-}
-
 .carshare-markers {
   position: absolute;
   inset: 0;
@@ -716,8 +711,379 @@
     font-size: 22px;
   }
 
-  .carshare-float {
-    top: 8px;
-    left: 8px;
+.carshare-float {
+  top: 8px;
+  left: 8px;
+}
+}
+
+.order-screen {
+  zoom: 0.8;
+  background: #111;
+  color: #fff;
+  padding: 36px 0 56px;
+}
+
+.order-heading h1 {
+  margin: 6px 0 8px;
+  font-size: 40px;
+  letter-spacing: -0.04em;
+}
+
+.order-heading p:last-child {
+  max-width: 640px;
+  margin: 0 0 18px;
+  color: #c8c8c8;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.order-form,
+.order-summary,
+.order-map {
+  background: #fff;
+  color: #171717;
+  border-radius: 10px;
+}
+
+.order-form {
+  padding: 18px;
+}
+
+.order-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.order-fields label,
+.order-summary {
+  display: grid;
+  gap: 6px;
+}
+
+.order-wide {
+  grid-column: 1 / -1;
+}
+
+.order-fields span,
+.order-summary span {
+  color: #666;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.order-fields input,
+.order-fields select {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #e4e4e4;
+  border-radius: 6px;
+  background: #fff;
+  color: #171717;
+  font: inherit;
+  font-size: 15px;
+}
+
+.order-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.order-choice .order-kinds {
+  margin-top: 0;
+}
+
+.order-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #222;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.order-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: #e2bd00;
+}
+
+.order-fields input:disabled {
+  background: #f3f3f3;
+  color: #888;
+}
+
+.order-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.order-kinds button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #e6e6e6;
+  border-radius: 999px;
+  background: #fff;
+  color: #222;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.order-kinds button.is-on,
+.order-map .button.is-on {
+  border-color: #d3b000;
+  background: #fff6c2;
+}
+
+.order-kinds img {
+  width: 36px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.order-kinds em {
+  color: #888;
+  font-style: normal;
+}
+
+.order-services {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.order-services button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #e6e6e6;
+  border-radius: 8px;
+  background: #fff;
+  color: #171717;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.order-services button.is-on {
+  border-color: #171717;
+  background: #171717;
+  color: #fff;
+}
+
+.order-services label {
+  display: grid;
+  gap: 4px;
+  min-width: 160px;
+  color: #666;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.order-services input {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #e4e4e4;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.trip-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+}
+
+.trip-stop {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.trip-stop i {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffd400;
+  color: #171717;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.trip-stop i.is-b {
+  background: #171717;
+  color: #fff;
+}
+
+.trip-stop small {
+  color: #777;
+  font-size: 12px;
+}
+
+.trip-stop strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.trip-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trip-facts span {
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: #f4f4f4;
+  color: #333;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.trip-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #eee;
+  color: #444;
+  font-size: 13px;
+}
+
+.trip-wait,
+.trip-meta {
+  margin: 0;
+  color: #666;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.trip-total {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.trip-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.trip-actions .button {
+  width: 100%;
+}
+
+.order-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  margin-top: 16px;
+  align-items: stretch;
+}
+
+.order-map {
+  min-height: 520px;
+  overflow: hidden;
+}
+
+.order-map .carshare-map-wrap {
+  height: 520px;
+  min-height: 520px;
+}
+
+.order-summary {
+  align-content: start;
+  padding: 18px;
+}
+
+.order-summary h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.order-summary p {
+  margin: 0;
+  color: #555;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.order-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid #eee;
+  font-size: 15px;
+}
+
+.order-summary strong {
+  color: #171717;
+}
+
+.order-summary .button {
+  width: 100%;
+}
+
+.order-pay {
+  color: #666 !important;
+  font-size: 13px !important;
+}
+
+@media (max-width: 860px) {
+  .order-fields,
+  .order-board {
+    grid-template-columns: 1fr;
+  }
+
+  .order-heading h1 {
+    font-size: 32px;
+  }
+
+  .order-map,
+  .order-map .carshare-map-wrap {
+    height: 380px;
+    min-height: 380px;
   }
 }
