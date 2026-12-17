@@ -1,5 +1,6 @@
 interface YandexProjection {
   toGlobalPixels(coords: number[], zoom: number): number[];
+  fromGlobalPixels(globalPixels: number[], zoom: number): number[];
 }
 
 export interface YandexMap {
@@ -8,17 +9,22 @@ export interface YandexMap {
   setCenter(center: number[], zoom?: number, options?: { duration?: number }): void;
   setBounds(bounds: number[][], options?: { zoomMargin?: number; checkZoomRange?: boolean }): void;
   options: { get(name: string): YandexProjection | undefined };
+  getGlobalPixelCenter(): number[];
   converter: { globalToPage(globalPixels: number[]): number[] };
   controls: { add(name: string, options?: object): void };
-  events: { add(name: string, handler: (event: { get(name: string): number[] }) => void): void };
+  events: { add(name: string, handler: (event: { get(name: string): unknown }) => void): void };
   geoObjects: {
-    add(object: YandexPolyline): void;
-    remove(object: YandexPolyline): void;
+    add(object: YandexGeoObject): void;
+    remove(object: YandexGeoObject): void;
   };
-  container: { fitToViewport(): void };
+  container: { fitToViewport(): void; getSize(): number[] };
 }
 
-export interface YandexPolyline {
+export interface YandexGeoObject {
+  geometry?: { getBounds(): number[][] | null };
+}
+
+export interface YandexPolyline extends YandexGeoObject {
   geometry: { getBounds(): number[][] | null };
 }
 
@@ -30,6 +36,7 @@ interface YandexNamespace {
   ready(done: () => void): void;
   Map: new (element: HTMLElement, state: object, options?: object) => YandexMap;
   Polyline: new (coords: number[][], properties?: object, options?: object) => YandexPolyline;
+  Placemark: new (coords: number[], properties?: object, options?: object) => YandexGeoObject;
   geocode(request: number[] | string): Promise<YandexGeocodeResult>;
 }
 
