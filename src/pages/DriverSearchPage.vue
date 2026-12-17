@@ -2,9 +2,9 @@
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import MapPicker from '../components/MapPicker.vue';
-import { apiPost, ApiError, getTransportTypes } from '../services/api';
-import type { Order, TransportType } from '../types/api';
-import type { RoutePoints } from '../types/map';
+import { apiPost, ApiError, getTransportTypes } from '../services/api.ts';
+import type { Order, TransportType } from '../types/api.ts';
+import type { RoutePoints } from '../types/map.ts';
 
 interface OrderResponse {
   order: Order;

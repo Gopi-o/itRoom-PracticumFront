@@ -44,7 +44,7 @@ export const authStore = {
     return response.user;
   },
 
-  async switchRole(role: 'customer' | 'driver'): Promise<void> {
+  async switchRole(role: 'customer' | 'driver' | 'loader'): Promise<void> {
     await apiPost('/user/switch-role', { role });
     if (state.user) state.user.active_role = role;
   },

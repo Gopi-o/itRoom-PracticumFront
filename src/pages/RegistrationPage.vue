@@ -117,13 +117,13 @@ async function submit(): Promise<void> {
     });
 
     let onboardingNotice = '';
-    if (role.value === 'driver') {
+    if (role.value !== 'customer') {
       try {
-        await authStore.switchRole('driver');
+        await authStore.switchRole(role.value);
       } catch (error) {
         onboardingNotice = error instanceof Error
-          ? `Аккаунт создан, но не удалось активировать роль водителя: ${error.message}`
-          : 'Аккаунт создан, но роль водителя не удалось активировать.';
+          ? `Аккаунт создан, но не удалось активировать роль «${role.value === 'driver' ? 'водитель' : 'грузчик'}»: ${error.message}`
+          : `Аккаунт создан, но роль «${role.value === 'driver' ? 'водитель' : 'грузчик'}» не удалось активировать.`;
       }
     }
 
@@ -146,14 +146,9 @@ async function submit(): Promise<void> {
       ...(onboardingNotice ? { query: { notice: onboardingNotice } } : {}),
     });
   } catch (error) {
-    if (error instanceof ApiError) {
-      const validationMessages = Object.values(error.fieldErrors).flat();
-      errorMessage.value = validationMessages.length
-        ? [...new Set(validationMessages)].join(' ')
-        : error.message;
-    } else {
-      errorMessage.value = 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.';
-    }
+    errorMessage.value = error instanceof ApiError
+      ? error.message
+      : 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.';
   } finally {
     isSubmitting.value = false;
   }
@@ -199,7 +194,7 @@ onMounted(loadTransportOptions);
       </div>
 
       <p v-if="role === 'loader'" class="info-banner">
-        API поддерживает роль грузчика, но пока не сохраняет список услуг грузчика и не предоставляет отдельный рабочий кабинет.
+        Грузчик после регистрации сразу попадает в свой кабинет: там видно заявки заказчиков на погрузку, разгрузку и переезды, на которые можно откликаться.
       </p>
 
       <form class="registration-form" @submit.prevent="submit">

@@ -78,7 +78,7 @@ onMounted(loadPrices);
           <label class="form-field"><span>Дата и время</span><input disabled placeholder="Выберите время" /></label>
         </div>
         <RouterLink class="button button-yellow calculator-submit" to="/carshare">
-          Рассчитать на карте <span>→</span>
+          Заказать на карте <span>→</span>
         </RouterLink>
         <div class="tariff-preview" aria-live="polite">
           <p class="tariff-heading">Базовые тарифы</p>

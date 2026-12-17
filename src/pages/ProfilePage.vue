@@ -110,12 +110,13 @@ async function saveProfile(): Promise<void> {
   }
 }
 
-async function switchRole(role: 'customer' | 'driver'): Promise<void> {
+async function switchRole(role: 'customer' | 'driver' | 'loader'): Promise<void> {
   errorMessage.value = '';
   try {
     await authStore.switchRole(role);
     await refreshProfile();
-    successMessage.value = `Активная роль изменена: ${role === 'driver' ? 'водитель' : 'заказчик'}.`;
+    const labels: Record<typeof role, string> = { customer: 'заказчик', driver: 'водитель', loader: 'грузчик' };
+    successMessage.value = `Активная роль изменена: ${labels[role]}.`;
   } catch (error) {
     errorMessage.value = error instanceof ApiError ? error.message : 'Не удалось изменить роль.';
   }
@@ -127,8 +128,10 @@ async function addRole(role: 'driver' | 'loader'): Promise<void> {
   try {
     await apiPut('/user', { roles: [...roles.value, role] });
     await refreshProfile();
-    if (role === 'driver') await switchRole('driver');
-    else successMessage.value = 'Роль грузчика добавлена к аккаунту.';
+    await switchRole(role);
+    successMessage.value = role === 'driver'
+      ? 'Роль водителя добавлена и активирована.'
+      : 'Роль грузчика добавлена и активирована. Откройте кабинет грузчика, чтобы откликаться на заявки.';
   } catch (error) {
     errorMessage.value = error instanceof ApiError ? error.message : 'Не удалось добавить роль.';
   }

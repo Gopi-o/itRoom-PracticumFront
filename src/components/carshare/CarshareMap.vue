@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { statusLabels, type FleetCar, type FleetFeed, type VehicleKind } from '../../carshare/types';
 import { ApiError, apiPost, getTransportTypes } from '../../services/api';
 import { authStore } from '../../stores/auth';
-import { loadYandexMaps, type YandexGeoObject, type YandexMap, type YandexPolyline } from '../../carshare/yandex';
+import { loadYandexMaps, type YandexMap, type YandexPolyline } from '../../carshare/yandex';
 
 const props = withDefaults(defineProps<{
   feed: FleetFeed;
@@ -52,8 +52,9 @@ const orderBusy = ref(false);
 const cargoName = ref('');
 const onePoint = ref(false);
 const dropPoint = ref<{ lat: number; lon: number } | null>(null);
-let originPin: YandexGeoObject | null = null;
-let destinationPin: YandexGeoObject | null = null;
+let dropMarker: HTMLElement | null = null;
+let originMarker: HTMLElement | null = null;
+let destinationMarker: HTMLElement | null = null;
 let orderRoute: YandexPolyline | null = null;
 const userPoint = ref<{ lat: number; lon: number } | null>(null);
 const nodes = new Map<string, HTMLElement>();
@@ -77,42 +78,10 @@ let resizeObserver: ResizeObserver | null = null;
 function project(lat: number, lon: number, rect: DOMRect): [number, number] | null {
   if (!map) return null;
   const projection = map.options.get('projection');
-  if (!projection || rect.width < 2 || rect.height < 2) return null;
+  if (!projection) return null;
   const global = projection.toGlobalPixels([lat, lon], map.getZoom());
-  const center = map.getGlobalPixelCenter();
-  const size = map.container.getSize();
-  if (!center || size[0] < 2 || size[1] < 2) return null;
-  return [
-    ((global[0] - (center[0] - size[0] / 2)) / size[0]) * rect.width,
-    ((global[1] - (center[1] - size[1] / 2)) / size[1]) * rect.height,
-  ];
-}
-
-function pointFromClick(event: { get(name: string): unknown }): { lat: number; lon: number } | null {
-  const fallback = event.get('coords');
-  const plain = Array.isArray(fallback) ? { lat: Number(fallback[0]), lon: Number(fallback[1]) } : null;
-  if (!map || !mapHost.value) return plain;
-  const projection = map.options.get('projection');
-  const dom = event.get('domEvent') as { get?(name: string): number; originalEvent?: MouseEvent } | undefined;
-  const clientX = dom?.originalEvent?.clientX ?? dom?.get?.('clientX');
-  const clientY = dom?.originalEvent?.clientY ?? dom?.get?.('clientY');
-  const size = map.container.getSize();
-  const center = map.getGlobalPixelCenter();
-  const rect = mapHost.value.getBoundingClientRect();
-  if (
-    clientX == null || clientY == null
-    || !projection?.fromGlobalPixels
-    || !center
-    || size[0] < 2 || size[1] < 2
-    || rect.width < 2 || rect.height < 2
-  ) return plain;
-  const x = ((clientX - rect.left) / rect.width) * size[0];
-  const y = ((clientY - rect.top) / rect.height) * size[1];
-  const geo = projection.fromGlobalPixels(
-    [center[0] - size[0] / 2 + x, center[1] - size[1] / 2 + y],
-    map.getZoom(),
-  );
-  return { lat: geo[0], lon: geo[1] };
+  const page = map.converter.globalToPage(global);
+  return [page[0] - rect.left, page[1] - rect.top];
 }
 
 function ensure(car: FleetCar, host: HTMLElement): HTMLElement {
@@ -194,6 +163,25 @@ function draw(): void {
     userMarker.hidden = !point;
     if (point) userMarker.style.transform = `translate3d(${point[0]}px, ${point[1]}px, 0)`;
   }
+  if (dropMarker) {
+    const point = dropPoint.value ? project(dropPoint.value.lat, dropPoint.value.lon, rect) : null;
+    dropMarker.hidden = !point;
+    if (point) dropMarker.style.transform = `translate3d(${point[0]}px, ${point[1]}px, 0)`;
+  }
+  placePin(originMarker, props.origin, rect);
+  placePin(destinationMarker, props.destination, rect);
+}
+
+function placePin(node: HTMLElement | null, point: { lat: number; lon: number } | null | undefined, rect: DOMRect): void {
+  if (!node) return;
+  const projected = point ? project(point.lat, point.lon, rect) : null;
+  const inside = projected
+    && projected[0] >= 8
+    && projected[1] >= 8
+    && projected[0] <= rect.width - 8
+    && projected[1] <= rect.height - 8;
+  node.hidden = !inside;
+  if (inside && projected) node.style.transform = `translate3d(${projected[0]}px, ${projected[1]}px, 0)`;
 }
 
 function panTo(lat: number, lon: number, zoom?: number): void {
@@ -219,7 +207,6 @@ function fit(cars: Array<{ lat: number; lon: number }>): void {
     maxLon = Math.max(maxLon, car.lon);
   }
   map.setBounds([[minLat, minLon], [maxLat, maxLon]], { zoomMargin: 56, checkZoomRange: true });
-  requestAnimationFrame(() => map?.container.fitToViewport());
 }
 
 function rememberUser(lat: number, lon: number): void {
@@ -354,25 +341,6 @@ async function submitOrder(): Promise<void> {
   }
 }
 
-function movePin(current: YandexGeoObject | null, point: { lat: number; lon: number } | null | undefined, label: string, preset: string): YandexGeoObject | null {
-  if (!map || !yandex) return current;
-  if (current) map.geoObjects.remove(current);
-  if (!point) return null;
-  const mark = new yandex.Placemark([point.lat, point.lon], { iconContent: label }, { preset });
-  map.geoObjects.add(mark);
-  return mark;
-}
-
-function syncPins(): void {
-  originPin = movePin(originPin, props.origin, 'А', 'islands#yellowCircleIcon');
-  const drop = props.destination || dropPoint.value;
-  destinationPin = movePin(destinationPin, drop, 'Б', 'islands#blackCircleIcon');
-}
-
-watch(() => props.origin, syncPins);
-watch(() => props.destination, syncPins);
-watch(dropPoint, syncPins);
-
 watch(() => props.routeCoords, (coords) => {
   if (!map || !yandex) return;
   if (orderRoute) {
@@ -422,27 +390,29 @@ onMounted(async () => {
       yandexMapDisablePoiInteractivity: true,
     });
     map.controls.add('zoomControl', { size: 'small', position: { right: 12, top: 12 } });
-    const fit = () => {
-      map?.container.fitToViewport();
-      const pane = mapHost.value?.querySelector<HTMLElement>('[class*="ground-pane"]');
-      if (pane && pane.clientHeight < 2 && mapHost.value) {
-        pane.style.width = `${mapHost.value.clientWidth}px`;
-        pane.style.height = `${mapHost.value.clientHeight}px`;
-      }
-    };
+    const fit = () => map?.container.fitToViewport();
     requestAnimationFrame(fit);
     setTimeout(fit, 250);
     resizeObserver = new ResizeObserver(fit);
     if (mapHost.value) resizeObserver.observe(mapHost.value);
     map.events.add('click', (event) => {
-      const point = pointFromClick(event);
-      if (!point) return;
+      const coords = event.get('coords');
+      const point = { lat: coords[0], lon: coords[1] };
       emit('mapClick', point);
       if (!ordering.value || onePoint.value) return;
       dropPoint.value = point;
       note.value = 'Точка подачи отмечена. Можно подтверждать заказ.';
     });
-    syncPins();
+    originMarker = document.createElement('div');
+    originMarker.className = 'drop-marker';
+    originMarker.hidden = true;
+    originMarker.innerHTML = '<span>А</span>';
+    destinationMarker = document.createElement('div');
+    destinationMarker.className = 'drop-marker';
+    destinationMarker.hidden = true;
+    destinationMarker.innerHTML = '<span>Б</span>';
+    markerHost.value.append(originMarker, destinationMarker);
+    dropMarker = destinationMarker;
     frame = requestAnimationFrame(draw);
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'Карта не открылась.';
@@ -457,8 +427,7 @@ onBeforeUnmount(() => {
   if (watchId) navigator.geolocation.clearWatch(watchId);
   clearRoute();
   userMarker?.remove();
-  if (originPin) map?.geoObjects.remove(originPin);
-  if (destinationPin) map?.geoObjects.remove(destinationPin);
+  dropMarker?.remove();
   nodes.forEach((node) => node.remove());
   nodes.clear();
   map?.destroy();

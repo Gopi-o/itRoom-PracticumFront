@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import CarshareMap from '../components/carshare/CarshareMap.vue';
-import { vehicleKinds } from '../carshare/catalog';
-import { cityCenter } from '../carshare/routes';
-import { fleet } from '../carshare/remoteFleet';
-import { type VehicleKind } from '../carshare/types';
-import { ApiError, apiPost, getPriceLists, getTransportTypes } from '../services/api';
-import { authStore } from '../stores/auth';
-import type { PriceList, TransportType } from '../types/api';
+import { vehicleKinds } from '../carshare/catalog.ts';
+import { cityCenter } from '../carshare/routes.ts';
+import { fleet } from '../carshare/remoteFleet.ts';
+import { statusLabels, type VehicleKind, type VehicleStatus } from '../carshare/types.ts';
+import { addressAt } from '../carshare/yandex.ts';
+import { ApiError, apiPost, getTransportTypes } from '../services/api.ts';
+import { authStore } from '../stores/auth.ts';
+import type { TransportType } from '../types/api.ts';
 
 const route = useRoute();
 const router = useRouter();
@@ -18,23 +19,10 @@ const destination = ref<{ lat: number; lon: number } | null>(null);
 const fromAddress = ref('');
 const toAddress = ref('');
 const cargoName = ref('');
-const cargoType = ref<'consolidated' | 'non_consolidated'>('consolidated');
-const singleLocation = ref(false);
-const scheduledAt = ref('');
-const weightKg = ref<number | null>(null);
-const volumeM3 = ref<number | null>(null);
-const places = ref<number | null>(null);
-const oversized = ref(false);
-const warm = ref(false);
-const insured = ref(false);
-const declaredRub = ref<number | null>(1000);
 const loadersCount = ref(0);
 const loaderService = ref('');
 const routeCoords = ref<number[][] | null>(null);
-const routeKm = ref<number | null>(null);
-const routeMin = ref<number | null>(null);
 const routeSummary = ref('');
-const tariffs = ref<PriceList[]>([]);
 const orderError = ref('');
 const orderBusy = ref(false);
 const transports = ref<TransportType[]>([]);
@@ -49,6 +37,8 @@ const transportNameByKind: Record<VehicleKind, string> = {
   pickup: 'Пикап',
 };
 const mapRef = ref<InstanceType<typeof CarshareMap> | null>(null);
+const query = ref('');
+const status = ref<'all' | VehicleStatus>('all');
 const kindByName: Record<string, VehicleKind> = {
   'Газель': 'gazelle',
   '5-тонник': 'kamaz',
@@ -70,29 +60,14 @@ const geoNote = ref('');
 
 const visibleCars = computed(() => {
   revision.value;
-  return fleet.cars().filter((car) => kind.value === 'all' || car.kind === kind.value);
+  const text = query.value.trim().toLowerCase();
+  return fleet.cars().filter((car) => {
+    if (status.value !== 'all' && car.status !== status.value) return false;
+    if (kind.value !== 'all' && car.kind !== kind.value) return false;
+    if (!text) return true;
+    return `${car.model} ${car.plate} ${car.kindLabel}`.toLowerCase().includes(text);
+  });
 });
-const priceLines = computed(() => {
-  if (routeKm.value === null || routeMin.value === null) return [];
-  const name = kind.value === 'all' ? 'Газель' : transportNameByKind[kind.value];
-  const transport = transports.value.find((item) => item.name === name);
-  const tariff = tariffs.value.find((item) => item.mode_transport_id === transport?.id) || transport?.price_lists?.[0];
-  if (!tariff) return [];
-  const landing = Number(tariff.landing_price || 0);
-  const perKm = Number(tariff.price_per_km || 0);
-  const minimum = Number(tariff.minimal_price || 0);
-  const routeFee = Math.round(Math.max(minimum, landing + routeKm.value * perKm));
-  const lines = [{ name: 'Маршрут', amount: routeFee }];
-  if (cargoType.value === 'non_consolidated') lines.push({ name: 'Отдельная машина', amount: 300 });
-  const loaderTariff = tariffs.value.find((item) => item.category === 'loaders');
-  const loaderFee = Math.max(0, loadersCount.value) * (Number(loaderTariff?.minimal_price || 0) || 165);
-  if (loaderFee) lines.push({ name: `Грузчики × ${loadersCount.value}`, amount: loaderFee });
-  if (oversized.value) lines.push({ name: 'Негабарит', amount: Math.round(routeFee * 0.3) });
-  if (warm.value) lines.push({ name: 'Доставка в тепле', amount: 800 });
-  if (insured.value) lines.push({ name: 'Страхование', amount: Math.max(300, Math.round(Number(declaredRub.value || 0) * 0.01)) });
-  return lines;
-});
-const estimateRub = computed(() => priceLines.value.reduce((sum, line) => sum + line.amount, 0) || null);
 
 const visibleIds = computed(() => visibleCars.value.map((car) => car.id));
 const freeOnMap = computed(() => {
@@ -115,6 +90,12 @@ function selectCar(id: string): void {
   if (car) mapRef.value?.panTo(car.lat, car.lon, 16);
 }
 
+async function showFree(): Promise<void> {
+  status.value = 'free';
+  await nextTick();
+  mapRef.value?.fit(fleet.cars().filter((car) => car.status === 'free'));
+}
+
 function showCity(): void {
   geoNote.value = '';
   mapRef.value?.panTo(cityCenter[0], cityCenter[1], 15);
@@ -129,23 +110,20 @@ function onMapClick(point: { lat: number; lon: number }): void {
   } else {
     destination.value = point;
   }
-  field.value = `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`;
+  field.value = 'Определяем адрес…';
+  void addressAt(point.lat, point.lon)
+    .then((line) => {
+      field.value = line || `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`;
+    })
+    .catch(() => {
+      field.value = `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`;
+    });
   void drawRoad();
-}
-
-function formatKm(kilometers: number): string {
-  return `${kilometers < 10 ? kilometers.toFixed(1) : Math.round(kilometers)} км`;
-}
-
-function formatRub(value: number): string {
-  return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(value);
 }
 
 async function drawRoad(): Promise<void> {
   routeSummary.value = '';
   routeCoords.value = null;
-  routeKm.value = null;
-  routeMin.value = null;
   if (!origin.value || !destination.value) return;
   try {
     const response = await fetch(`/osrm/route/v1/driving/${origin.value.lon},${origin.value.lat};${destination.value.lon},${destination.value.lat}?overview=full&geometries=geojson`);
@@ -153,9 +131,8 @@ async function drawRoad(): Promise<void> {
     const road = payload.routes?.[0];
     if (!road) return;
     routeCoords.value = road.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
-    routeKm.value = road.distance / 1000;
-    routeMin.value = Math.max(1, Math.round(road.duration / 60));
-    routeSummary.value = `${formatKm(routeKm.value)} · ${routeMin.value} мин`;
+    const kilometers = road.distance / 1000;
+    routeSummary.value = `${kilometers < 10 ? kilometers.toFixed(1) : Math.round(kilometers)} км · ${Math.max(1, Math.round(road.duration / 60))} мин`;
   } catch {
     routeCoords.value = [[origin.value.lat, origin.value.lon], [destination.value.lat, destination.value.lon]];
     routeSummary.value = 'Дорожный маршрут сейчас недоступен, показана прямая между точками.';
@@ -164,29 +141,18 @@ async function drawRoad(): Promise<void> {
 
 async function confirmOrder(): Promise<void> {
   orderError.value = '';
-  if (!origin.value || (!singleLocation.value && !destination.value)) {
-    orderError.value = singleLocation.value
-      ? 'Отметьте на карте точку работы.'
-      : 'Отметьте на карте точку А и точку Б.';
+  if (!origin.value || !destination.value) {
+    orderError.value = 'Отметьте на карте точку А и точку Б.';
     return;
   }
   if (!cargoName.value.trim()) {
     orderError.value = 'Напишите, что нужно перевезти.';
     return;
   }
-  if (!fromAddress.value.trim()) {
-    orderError.value = 'Укажите адрес или выберите точку А на карте.';
-    return;
-  }
-  if (!scheduledAt.value) {
-    orderError.value = 'Укажите дату и время подачи.';
-    return;
-  }
   if (!authStore.state.token) {
     await router.push({ name: 'login', query: { redirect: '/carshare' } });
     return;
   }
-  const destinationPoint = singleLocation.value ? origin.value : destination.value!;
   const transportName = kind.value === 'all' ? 'Газель' : transportNameByKind[kind.value];
   const transport = transports.value.find((item) => item.name === transportName) ?? transports.value[0];
   if (!transport) {
@@ -196,27 +162,14 @@ async function confirmOrder(): Promise<void> {
   orderBusy.value = true;
   try {
     const response = await apiPost<{ order: { id: number } }>('/orders', {
-      cargo_name: [
-        cargoName.value.trim(),
-        volumeM3.value ? `${volumeM3.value} м³` : '',
-        places.value ? `${places.value} мест` : '',
-        oversized.value ? 'негабарит' : '',
-        warm.value ? 'в тепле' : '',
-        insured.value ? `страховка ${declaredRub.value || 0} ₽` : '',
-      ].filter(Boolean).join(' · ').slice(0, 255),
-      cargo_type: cargoType.value,
-      single_location: singleLocation.value,
-      scheduled_at: scheduledAt.value,
-      ...(weightKg.value ? { weight_kg: weightKg.value } : {}),
+      cargo_name: cargoName.value.trim(),
       mode_transport_id: transport.id,
       route_from: fromAddress.value.trim() || `${origin.value.lat.toFixed(5)}, ${origin.value.lon.toFixed(5)}`,
-      route_to: singleLocation.value
-        ? (fromAddress.value.trim() || `${origin.value.lat.toFixed(5)}, ${origin.value.lon.toFixed(5)}`)
-        : (toAddress.value.trim() || `${destinationPoint.lat.toFixed(5)}, ${destinationPoint.lon.toFixed(5)}`),
+      route_to: toAddress.value.trim() || `${destination.value.lat.toFixed(5)}, ${destination.value.lon.toFixed(5)}`,
       route_from_lat: origin.value.lat,
       route_from_lng: origin.value.lon,
-      route_to_lat: destinationPoint.lat,
-      route_to_lng: destinationPoint.lon,
+      route_to_lat: destination.value.lat,
+      route_to_lng: destination.value.lon,
       loaders_count: loadersCount.value,
       ...(loadersCount.value > 0 && loaderService.value ? { loader_service: loaderService.value } : {}),
     });
@@ -232,18 +185,19 @@ async function locate(): Promise<void> {
   geoNote.value = (await mapRef.value?.focusUser()) || '';
 }
 
-watch(singleLocation, (onePoint) => {
-  if (!onePoint) return;
-  routeCoords.value = null;
-  routeKm.value = 0;
-  routeMin.value = 0;
-  routeSummary.value = 'Работа в одной точке, маршрут не строится.';
+watch([origin, destination], () => {
+  if (origin.value && destination.value) {
+    const points = [
+      [origin.value.lat, origin.value.lon],
+      [destination.value.lat, destination.value.lon],
+    ];
+    mapRef.value?.fit(points.map(([lat, lon]) => ({ lat, lon })));
+  }
 });
 
 onMounted(() => {
-  void Promise.all([getTransportTypes(), getPriceLists()]).then(([items, prices]) => {
+  void getTransportTypes().then((items) => {
     transports.value = items;
-    tariffs.value = prices;
   }).catch(() => {
     orderError.value = 'Не удалось загрузить виды техники.';
   });
@@ -269,53 +223,62 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="order-screen">
-    <div class="order-screen-inner section-wrap">
-      <div class="order-heading">
-        <p class="eyebrow">Заказ перевозки</p>
-        <h1>Заказ на карте</h1>
-        <p>Кликните отправление, затем доставку. Маршрут и цена появятся сразу, заказ уйдёт водителям по кнопке.</p>
-      </div>
-
-      <form class="order-form" @submit.prevent="confirmOrder">
-        <div class="order-fields">
-          <label><span>Откуда</span><input v-model="fromAddress" placeholder="Точка А на карте" /></label>
-          <label><span>Куда</span><input v-model="toAddress" placeholder="Точка Б на карте" :disabled="singleLocation" /></label>
-          <label class="order-wide"><span>Что везти</span><input v-model="cargoName" required placeholder="Мебель, стройматериалы" /></label>
-          <label><span>Когда</span><input v-model="scheduledAt" type="datetime-local" required /></label>
-          <label><span>Вес, кг</span><input v-model.number="weightKg" type="number" min="1" placeholder="10" /></label>
-          <label><span>Объём, м³</span><input v-model.number="volumeM3" type="number" min="0" step="0.1" placeholder="1" /></label>
-          <label><span>Мест</span><input v-model.number="places" type="number" min="1" placeholder="1" /></label>
-          <label><span>Грузчики</span><input v-model.number="loadersCount" type="number" min="0" max="10" /></label>
-          <label v-if="loadersCount > 0">
-            <span>Услуга</span>
+  <section class="carshare-page">
+    <div class="carshare-stage">
+      <aside class="carshare-panel">
+        <div class="carshare-tools">
+          <p class="eyebrow eyebrow-dark">{{ fleet.fromServer() ? 'Ижевск' : 'Ижевск · демо' }}</p>
+          <h1>Заказ на карте</h1>
+          <ol class="carshare-steps">
+            <li>Кликните точку отправления, затем точку доставки.</li>
+            <li>Укажите груз и грузчиков, если они нужны.</li>
+            <li>Подтвердите. Заказ увидят водители на линии.</li>
+          </ol>
+          <p class="carshare-lead">На карте только машины водителей, которые вышли на линию: {{ freeOnMap }} свободных.</p>
+          <div class="carshare-chips" role="group" aria-label="Какую точку ставите">
+            <button type="button" :class="{ 'is-on': pick === 'from' }" @click="pick = 'from'">А откуда</button>
+            <button type="button" :class="{ 'is-on': pick === 'to' }" @click="pick = 'to'">Б куда</button>
+          </div>
+          <label class="carshare-field"><span>Откуда</span><input v-model="fromAddress" placeholder="Поставьте точку А на карте" /></label>
+          <label class="carshare-field"><span>Куда</span><input v-model="toAddress" placeholder="Поставьте точку Б на карте" /></label>
+          <p v-if="routeSummary" class="carshare-lead">{{ routeSummary }}</p>
+          <label class="carshare-field"><span>Что везти</span><input v-model="cargoName" required placeholder="Мебель, стройматериалы" /></label>
+          <label class="carshare-field">
+            <span>Грузчики</span>
+            <input v-model.number="loadersCount" type="number" min="0" max="10" />
+          </label>
+          <label v-if="loadersCount > 0" class="carshare-field">
+            <span>Услуга грузчиков</span>
             <select v-model="loaderService">
               <option value="">Выберите</option>
               <option value="office">Офисный переезд</option>
               <option value="home">Домашний переезд</option>
-              <option value="load">Загрузка</option>
-              <option value="unload">Выгрузка</option>
+              <option value="load">Загрузка в авто</option>
+              <option value="unload">Выгрузка из авто</option>
             </select>
           </label>
-        </div>
-        <div class="order-choice">
-          <div class="order-kinds" role="radiogroup" aria-label="Тип груза">
-            <button type="button" :class="{ 'is-on': cargoType === 'consolidated' }" @click="cargoType = 'consolidated'">Сборный груз</button>
-            <button type="button" :class="{ 'is-on': cargoType === 'non_consolidated' }" @click="cargoType = 'non_consolidated'">Отдельная машина</button>
-          </div>
-          <label class="order-check">
-            <input v-model="singleLocation" type="checkbox" />
-            Работа в одной точке
+          <p v-if="orderError" class="form-error" role="alert">{{ orderError }}</p>
+          <button class="button button-yellow carshare-wide" type="button" :disabled="orderBusy" @click="confirmOrder">
+            {{ orderBusy ? 'Отправляем…' : 'Подтвердить заказ' }}
+          </button>
+          <RouterLink v-if="authStore.state.token" class="button button-outline carshare-wide" to="/orders">Мои заказы</RouterLink>
+          <label class="carshare-field">
+            <span>Поиск</span>
+            <input v-model="query" type="search" placeholder="Газель, КамАЗ или номер" />
           </label>
+          <div class="carshare-chips" role="group" aria-label="Статус">
+            <button type="button" :class="{ 'is-on': status === 'all' }" @click="status = 'all'">Все</button>
+            <button type="button" :class="{ 'is-on': status === 'free' }" @click="status = 'free'"><i data-status="free"></i>Свободна</button>
+            <button type="button" :class="{ 'is-on': status === 'busy' }" @click="status = 'busy'"><i data-status="busy"></i>Занята</button>
+          </div>
+          <button class="button button-yellow carshare-wide" type="button" @click="showFree">Показать свободные</button>
         </div>
-        <div class="order-services" role="group" aria-label="Дополнительные услуги">
-          <button type="button" :class="{ 'is-on': oversized }" @click="oversized = !oversized">Негабарит +30%</button>
-          <button type="button" :class="{ 'is-on': warm }" @click="warm = !warm">В тепле</button>
-          <button type="button" :class="{ 'is-on': insured }" @click="insured = !insured">Страхование</button>
-          <label v-if="insured"><span>Стоимость груза, ₽</span><input v-model.number="declaredRub" type="number" min="0" /></label>
-        </div>
-        <div class="order-kinds" role="radiogroup" aria-label="Техника">
-          <button type="button" :class="{ 'is-on': kind === 'all' }" @click="kind = 'all'">Вся · {{ fleet.cars().length }}</button>
+
+        <nav class="kind-nav" aria-label="Виды техники">
+          <button type="button" :class="{ 'is-on': kind === 'all' }" @click="kind = 'all'">
+            <span>Вся техника</span>
+            <em>{{ fleet.cars().length }}</em>
+          </button>
           <button
             v-for="item in vehicleKinds"
             :key="item.kind"
@@ -324,67 +287,46 @@ onMounted(() => {
             @click="kind = item.kind"
           >
             <img :src="item.image" alt="" />
-            {{ item.kindLabel }}
+            <span>{{ item.kindLabel }}</span>
             <em>{{ kindCount(item.kind) }}</em>
           </button>
-        </div>
-      </form>
+        </nav>
 
-      <div class="order-board">
-        <div class="order-map">
-          <CarshareMap
-            ref="mapRef"
-            :feed="fleet"
-            :visible-ids="visibleIds"
-            :selected-id="selectedId"
-            :origin="origin"
-            :destination="destination"
-            :route-coords="routeCoords"
-            :open-order="typeof route.query.fleet === 'string' && route.query.fleet === selectedId"
-            @select="selectCar"
-            @map-click="onMapClick"
+        <div class="carshare-scroll">
+          <p v-if="!visibleCars.length" class="carshare-empty">Нет такой техники.</p>
+          <button
+            v-for="car in visibleCars"
+            :key="car.id"
+            class="car-row"
+            :class="{ 'is-selected': car.id === selectedId }"
+            type="button"
+            @click="selectCar(car.id)"
           >
-            <button class="button button-outline" type="button" :class="{ 'is-on': pick === 'from' }" @click="pick = 'from'">А откуда</button>
-            <button class="button button-outline" type="button" :class="{ 'is-on': pick === 'to' }" @click="pick = 'to'">Б куда</button>
-            <button class="button button-outline" type="button" @click="showCity">Ижевск</button>
-            <p v-if="geoNote" class="carshare-geo" role="status">{{ geoNote }}</p>
-          </CarshareMap>
+            <img :src="car.image" :alt="car.kindLabel" />
+            <span class="car-row-copy">
+              <strong>{{ car.model }}</strong>
+              <small>{{ car.driverName || 'На линии' }} · {{ statusLabels[car.status] }}</small>
+            </span>
+          </button>
         </div>
-        <aside class="trip-card">
-          <div class="trip-stop">
-            <i>А</i>
-            <div>
-              <small>Откуда</small>
-              <strong>{{ fromAddress || 'Кликните точку на карте' }}</strong>
-            </div>
-          </div>
-          <div class="trip-stop">
-            <i class="is-b">Б</i>
-            <div>
-              <small>Куда</small>
-              <strong>{{ singleLocation ? 'Та же точка' : (toAddress || 'Кликните вторую точку') }}</strong>
-            </div>
-          </div>
-          <div class="trip-facts">
-            <span>{{ weightKg || '—' }} кг</span>
-            <span>{{ volumeM3 || '—' }} м³</span>
-            <span>{{ routeKm === null ? '—' : formatKm(routeKm) }}</span>
-          </div>
-          <ul v-if="priceLines.length" class="trip-lines">
-            <li v-for="line in priceLines" :key="line.name"><span>{{ line.name }}</span><strong>{{ formatRub(line.amount) }}</strong></li>
-          </ul>
-          <p v-else class="trip-wait">На линии {{ freeOnMap }} свободных. Поставьте точки — здесь появится адрес и сумма.</p>
-          <p class="trip-total">{{ estimateRub === null ? '—' : formatRub(estimateRub) }}</p>
-          <p class="trip-meta">{{ routeMin === null ? 'Время появится после маршрута' : `${routeMin} мин в пути` }} · оплата наличными</p>
-          <p v-if="orderError" class="form-error" role="alert">{{ orderError }}</p>
-          <div class="trip-actions">
-            <button class="button button-yellow" type="button" :disabled="orderBusy" @click="confirmOrder">
-              {{ orderBusy ? 'Отправляем…' : 'Оформить заказ' }}
-            </button>
-            <button class="button button-outline" type="button" @click="locate" aria-label="Моё место">Моё</button>
-          </div>
-        </aside>
-      </div>
+      </aside>
+
+      <CarshareMap
+        ref="mapRef"
+        :feed="fleet"
+        :visible-ids="visibleIds"
+        :selected-id="selectedId"
+        :origin="origin"
+        :destination="destination"
+        :route-coords="routeCoords"
+        :open-order="typeof route.query.fleet === 'string' && route.query.fleet === selectedId"
+        @select="selectCar"
+        @map-click="onMapClick"
+      >
+        <button class="button button-outline" type="button" @click="locate">Моё место</button>
+        <button class="button button-outline" type="button" @click="showCity">Ижевск</button>
+        <p v-if="geoNote" class="carshare-geo" role="status">{{ geoNote }}</p>
+      </CarshareMap>
     </div>
   </section>
 </template>

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import CarshareMap from '../components/carshare/CarshareMap.vue';
-import { fleet } from '../carshare/remoteFleet';
-import { apiGet, apiPost, apiPut, ApiError } from '../services/api';
-import type { Order } from '../types/api';
-import { authStore } from '../stores/auth';
-import type { Vehicle } from '../types/api';
+import { fleet } from '../carshare/remoteFleet.ts';
+import { apiGet, apiPost, apiPut, ApiError } from '../services/api.ts';
+import type { Order } from '../types/api.ts';
+import { authStore } from '../stores/auth.ts';
+import type { Vehicle } from '../types/api.ts';
 
 const vehicles = computed<Vehicle[]>(() => authStore.state.user?.vehicles || []);
 const isOnline = ref(Boolean(authStore.state.user?.driver_state?.is_online));

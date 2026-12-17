@@ -8,8 +8,8 @@ import NewsSection from '../components/home/NewsSection.vue';
 import PriceCalculator from '../components/home/PriceCalculator.vue';
 import ReviewsSection from '../components/home/ReviewsSection.vue';
 import VehicleCategories from '../components/home/VehicleCategories.vue';
-import { getArticles, getReviews, getTransportTypes } from '../services/api';
-import type { Article, Review, TransportType } from '../types/api';
+import { getArticles, getReviews, getTransportTypes } from '../services/api.ts';
+import type { Article, Review, TransportType } from '../types/api.ts';
 
 const router = useRouter();
 const transports = ref<TransportType[]>([]);

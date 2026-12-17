@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import { isAccountRole, roleHome } from '../account/roles';
-import { authStore } from '../stores/auth';
-import { ApiError } from '../services/api';
+import { isAccountRole, roleHome } from '../account/roles.ts';
+import { authStore } from '../stores/auth.ts';
+import { ApiError } from '../services/api.ts';
 import SiteLayout from './layouts/SiteLayout.vue';
 import HomePage from '../pages/HomePage.vue';
 import LoginPage from '../pages/LoginPage.vue';
