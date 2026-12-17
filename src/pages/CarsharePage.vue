@@ -2,14 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import CarshareMap from '../components/carshare/CarshareMap.vue';
-import { vehicleKinds } from '../carshare/catalog.ts';
-import { cityCenter } from '../carshare/routes.ts';
-import { fleet } from '../carshare/remoteFleet.ts';
-import { statusLabels, type VehicleKind, type VehicleStatus } from '../carshare/types.ts';
-import { addressAt } from '../carshare/yandex.ts';
-import { ApiError, apiPost, getTransportTypes } from '../services/api.ts';
-import { authStore } from '../stores/auth.ts';
-import type { TransportType } from '../types/api.ts';
+import { vehicleKinds } from '../carshare/catalog';
+import { cityCenter } from '../carshare/routes';
+import { fleet } from '../carshare/remoteFleet';
+import { statusLabels, type VehicleKind, type VehicleStatus } from '../carshare/types';
+import { addressAt } from '../carshare/yandex';
+import { ApiError, apiPost, getTransportTypes } from '../services/api';
+import { authStore } from '../stores/auth';
+import type { TransportType } from '../types/api';
 
 const route = useRoute();
 const router = useRouter();
