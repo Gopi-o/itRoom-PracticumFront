@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { isAccountRole, roleHome } from '../account/roles';
+import CabinetIdentity from '../components/cabinet/CabinetIdentity.vue';
 import { apiDelete, apiGet, apiPost, apiPut, ApiError, getTransportTypes, mediaUrl } from '../services/api';
 import { authStore } from '../stores/auth';
 import type { AuthUser, TransportType, Vehicle } from '../types/api';
@@ -20,12 +21,14 @@ interface VehicleDraft {
 }
 
 const route = useRoute();
+const router = useRouter();
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
 const user = computed(() => authStore.state.user);
 const vehicles = computed<Vehicle[]>(() => user.value?.vehicles || []);
 const roles = computed(() => user.value?.roles?.map((role) => role.name) || []);
 const isDriver = computed(() => user.value?.active_role === 'driver');
 const transports = ref<TransportType[]>([]);
-const isEditing = ref(false);
+const isEditing = ref(props.embedded && route.query.edit === '1');
 const isSaving = ref(false);
 const isAddingVehicle = ref(false);
 const errorMessage = ref('');
@@ -116,8 +119,7 @@ async function switchRole(role: 'customer' | 'driver' | 'loader'): Promise<boole
   try {
     await authStore.switchRole(role);
     await refreshProfile();
-    const labels: Record<typeof role, string> = { customer: 'заказчик', driver: 'водитель', loader: 'грузчик' };
-    successMessage.value = `Активная роль изменена: ${labels[role]}.`;
+    await router.replace(roleHome(role));
     return true;
   } catch (error) {
     errorMessage.value = error instanceof ApiError ? error.message : 'Не удалось изменить роль.';
@@ -199,14 +201,24 @@ async function loadTransports(): Promise<void> {
   }
 }
 
+function openProfileEditor(): void {
+  isEditing.value = true;
+  if (roles.value.includes('driver')) void loadTransports();
+}
+
 onMounted(() => {
   if (user.value) populateForm(user.value);
-  void loadTransports();
+  if ((!props.embedded || isEditing.value) && roles.value.includes('driver')) void loadTransports();
 });
 </script>
 
 <template>
-  <section class="workspace-page section-wrap">
+  <section :class="[
+    props.embedded ? 'cabinet-profile' : 'workspace-page section-wrap',
+    { 'is-editing': isEditing },
+  ]">
+    <CabinetIdentity v-if="props.embedded" />
+
     <div class="workspace-heading">
       <div>
         <p class="eyebrow eyebrow-dark">Личный кабинет</p>
@@ -223,7 +235,7 @@ onMounted(() => {
       <section class="workspace-card profile-card">
         <div class="form-section-heading">
           <h2>Личные данные</h2>
-          <button v-if="!isEditing" class="text-link" type="button" @click="isEditing = true">Редактировать</button>
+          <button v-if="!isEditing" class="text-link" type="button" @click="openProfileEditor">Редактировать</button>
         </div>
 
         <form v-if="isEditing" class="profile-form" @submit.prevent="saveProfile">
@@ -280,9 +292,6 @@ onMounted(() => {
           <button v-if="!roles.includes('driver')" type="button" @click="addRole('driver')">Стать водителем</button>
           <button v-if="!roles.includes('loader')" type="button" @click="addRole('loader')">Добавить роль грузчика</button>
         </div>
-        <p v-if="roles.includes('loader')" class="api-capability-note">
-          API хранит роль грузчика, но отдельные услуги и заказы грузчика пока не поддерживает.
-        </p>
       </section>
 
       <section v-if="roles.includes('driver')" class="workspace-card vehicles-card">
@@ -298,11 +307,11 @@ onMounted(() => {
               <strong>{{ vehicle.mark }} {{ vehicle.model }}</strong>
               <span>{{ vehicle.mode_transport?.name || 'Вид техники' }} · {{ vehicle.vin_or_body_number }}</span>
             </div>
-            <button class="inline-button remove-vehicle" type="button" :disabled="!isDriver" @click="removeVehicle(vehicle)">Удалить</button>
+            <button v-if="isEditing" class="inline-button remove-vehicle" type="button" :disabled="!isDriver" @click="removeVehicle(vehicle)">Удалить</button>
           </article>
         </div>
 
-        <form class="add-vehicle-form" @submit.prevent="addVehicle">
+        <form v-if="isEditing" class="add-vehicle-form" @submit.prevent="addVehicle">
           <div class="form-section-heading"><h3>Добавить технику</h3></div>
           <div class="form-grid">
             <label class="form-field">

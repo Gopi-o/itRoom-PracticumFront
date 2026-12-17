@@ -58,8 +58,12 @@ export function loadYandexMaps(): Promise<YandexNamespace> {
 
   return new Promise((resolve, reject) => {
     const key = import.meta.env.VITE_YANDEX_MAPS_API_KEY?.trim();
+    if (!key) {
+      reject(new Error('Для отображения карты задайте VITE_YANDEX_MAPS_API_KEY в файле .env.local.'));
+      return;
+    }
     const params = new URLSearchParams({ lang: 'ru_RU' });
-    if (key) params.set('apikey', key);
+    params.set('apikey', key);
     const script = document.createElement('script');
     script.src = `https://api-maps.yandex.ru/2.1/?${params.toString()}`;
     script.async = true;

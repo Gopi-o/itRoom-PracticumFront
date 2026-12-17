@@ -79,6 +79,7 @@ export function createServerFleet(): FleetFeed {
   const bookedHere = new Set<string>();
   const listeners = new Set<() => void>();
   let timer = 0;
+  let endpointUnavailable = false;
 
   function emit(): void {
     listeners.forEach((listener) => listener());
@@ -94,7 +95,12 @@ export function createServerFleet(): FleetFeed {
       emit();
     } catch (error) {
       const missing = error instanceof ApiError && (error.status === 404 || error.status === 405);
-      if (!live && (missing || error instanceof ApiError || error instanceof Error)) {
+      if (missing) {
+        endpointUnavailable = true;
+        window.clearInterval(timer);
+        timer = 0;
+      }
+      if (!live) {
         demoFleet.start();
         emit();
       }
@@ -115,6 +121,11 @@ export function createServerFleet(): FleetFeed {
   return {
     start() {
       if (timer) return;
+      if (endpointUnavailable) {
+        demoFleet.start();
+        emit();
+        return;
+      }
       void pull();
       timer = window.setInterval(() => {
         void pull();

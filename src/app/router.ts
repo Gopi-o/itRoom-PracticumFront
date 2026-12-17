@@ -11,9 +11,13 @@ import OrdersPage from '../pages/OrdersPage.vue';
 import ProfilePage from '../pages/ProfilePage.vue';
 import WalletPage from '../pages/WalletPage.vue';
 import CarsharePage from '../pages/CarsharePage.vue';
+import CabinetMessagesPage from '../pages/CabinetMessagesPage.vue';
+import CabinetSettingsPage from '../pages/CabinetSettingsPage.vue';
 import CustomerLayout from '../pages/customer/CustomerLayout.vue';
 import CustomerHomePage from '../pages/customer/CustomerHomePage.vue';
 import CustomerOrdersPage from '../pages/customer/CustomerOrdersPage.vue';
+import CustomerFleetPage from '../pages/customer/CustomerFleetPage.vue';
+import CustomerFavoritesPage from '../pages/customer/CustomerFavoritesPage.vue';
 import CustomerWalletPage from '../pages/customer/CustomerWalletPage.vue';
 import DriverLayout from '../pages/driver/DriverLayout.vue';
 import DriverHomePage from '../pages/driver/DriverHomePage.vue';
@@ -84,8 +88,13 @@ export const router = createRouter({
           meta: { area: 'customer' },
           children: [
             { path: '', name: 'customer-home', component: CustomerHomePage },
+            { path: 'profile', name: 'customer-profile', component: ProfilePage, props: { embedded: true } },
+            { path: 'messages', name: 'customer-messages', component: CabinetMessagesPage },
+            { path: 'fleet', name: 'customer-fleet', component: CustomerFleetPage },
             { path: 'orders', name: 'customer-orders', component: CustomerOrdersPage },
+            { path: 'favorites', name: 'customer-favorites', component: CustomerFavoritesPage },
             { path: 'wallet', name: 'customer-wallet', component: CustomerWalletPage },
+            { path: 'settings', name: 'customer-settings', component: CabinetSettingsPage },
           ],
         },
         {
@@ -94,9 +103,12 @@ export const router = createRouter({
           meta: { area: 'driver' },
           children: [
             { path: '', name: 'driver-home', component: DriverHomePage },
+            { path: 'profile', name: 'driver-profile', component: ProfilePage, props: { embedded: true } },
+            { path: 'messages', name: 'driver-messages', component: CabinetMessagesPage },
             { path: 'orders', name: 'driver-orders', component: DriverOrdersPage },
             { path: 'fleet', name: 'driver-fleet', component: DriverFleetPage },
             { path: 'wallet', name: 'driver-wallet', component: DriverWalletPage },
+            { path: 'settings', name: 'driver-settings', component: CabinetSettingsPage },
           ],
         },
         {
@@ -105,9 +117,12 @@ export const router = createRouter({
           meta: { area: 'loader' },
           children: [
             { path: '', name: 'loader-home', component: LoaderHomePage },
+            { path: 'profile', name: 'loader-profile', component: ProfilePage, props: { embedded: true } },
+            { path: 'messages', name: 'loader-messages', component: CabinetMessagesPage },
             { path: 'orders', name: 'loader-orders', component: LoaderOrdersPage },
             { path: 'services', name: 'loader-services', component: LoaderServicesPage },
             { path: 'wallet', name: 'loader-wallet', component: LoaderWalletPage },
+            { path: 'settings', name: 'loader-settings', component: CabinetSettingsPage },
           ],
         },
         {
@@ -130,17 +145,25 @@ export const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
-  if (isAccountRole(to.meta.area) && authStore.state.token) {
+  if (isAccountRole(to.meta.area)) {
+    if (!authStore.state.token) {
+      return { name: 'login', query: { redirect: to.fullPath } };
+    }
+
     try {
       const user = authStore.state.user || await authStore.loadProfile();
       if (isAccountRole(user.active_role) && user.active_role !== to.meta.area) {
         return roleHome(user.active_role);
       }
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        authStore.clear();
-        return { name: 'login', query: { redirect: to.fullPath } };
-      }
+      if (error instanceof ApiError && error.status === 401) authStore.clear();
+      return {
+        name: 'login',
+        query: {
+          redirect: to.fullPath,
+          ...(error instanceof Error ? { error: error.message } : {}),
+        },
+      };
     }
   }
 

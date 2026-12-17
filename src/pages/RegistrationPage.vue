@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { apiPost, ApiError, getTransportTypes } from '../services/api';
 import { authStore } from '../stores/auth';
@@ -21,9 +21,8 @@ const role = ref<AccountRole>('customer');
 const surname = ref('');
 const name = ref('');
 const patronymic = ref('');
-const phone = ref('+7 ');
+const phone = ref('');
 const password = ref('');
-const passwordConfirmation = ref('');
 const licenseNumber = ref('');
 const licenseDate = ref('');
 const licenseCategories = ref<string[]>([]);
@@ -34,6 +33,13 @@ const transportTypes = ref<TransportType[]>([]);
 const catalogError = ref('');
 const errorMessage = ref('');
 const isSubmitting = ref(false);
+const passwordVisible = ref(false);
+const completionDialog = ref(false);
+const completionRole = ref<'driver' | 'loader' | null>(null);
+const completionNotice = ref('');
+const completionPath = computed(() => completionRole.value === 'driver'
+  ? '/cabinet/driver/profile?edit=1'
+  : '/cabinet/loader/services');
 
 const categories = ['A', 'B', 'C', 'D', 'BE', 'CE', 'DE', 'трамвай', 'троллейбус'];
 
@@ -74,7 +80,6 @@ function vehiclePayload(vehicle: VehicleDraft): FormData {
 }
 
 function validateDrafts(): string | null {
-  if (password.value !== passwordConfirmation.value) return 'Пароли не совпадают.';
   if (role.value === 'driver' && hasLoaders.value && loadersCount.value < 1) {
     return 'Укажите количество грузчиков.';
   }
@@ -140,18 +145,28 @@ async function submit(): Promise<void> {
       }
     }
 
-    const cabinet = role.value === 'driver' ? 'driver-home' : role.value === 'loader' ? 'loader-home' : 'customer-home';
-    await router.replace({
-      name: cabinet,
-      ...(onboardingNotice ? { query: { notice: onboardingNotice } } : {}),
-    });
+    if (role.value === 'customer') {
+      await router.replace({ name: 'customer-home' });
+    } else {
+      completionRole.value = role.value;
+      completionNotice.value = onboardingNotice;
+      completionDialog.value = true;
+    }
   } catch (error) {
-    errorMessage.value = error instanceof ApiError
-      ? error.message
-      : 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.';
+    if (error instanceof ApiError) {
+      const fieldMessages = Object.values(error.fieldErrors).flat();
+      errorMessage.value = fieldMessages.length ? fieldMessages.join(' ') : error.message;
+    } else {
+      errorMessage.value = 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.';
+    }
   } finally {
     isSubmitting.value = false;
   }
+}
+
+async function openRegisteredCabinet(): Promise<void> {
+  const cabinet = completionRole.value === 'driver' ? 'driver-home' : 'loader-home';
+  await router.replace({ name: cabinet });
 }
 
 async function loadTransportOptions(): Promise<void> {
@@ -163,53 +178,27 @@ async function loadTransportOptions(): Promise<void> {
   }
 }
 
-onMounted(loadTransportOptions);
+watch(role, (selectedRole) => {
+  if (selectedRole === 'driver' && !transportTypes.value.length) void loadTransportOptions();
+});
 </script>
 
 <template>
   <section class="registration-stage">
     <div class="registration-card">
-      <div class="registration-heading">
-        <p class="eyebrow eyebrow-dark">Начните пользоваться сервисом</p>
-        <h1>Регистрация</h1>
-        <p>Создайте аккаунт заказчика, водителя или грузчика.</p>
-      </div>
-
-      <div class="role-options" role="radiogroup" aria-label="Роль аккаунта">
-        <label :class="{ selected: role === 'customer' }">
-          <input v-model="role" type="radio" value="customer" />
-          <span class="role-symbol">↗</span>
-          <span><strong>Заказчик</strong><small>Заказывать перевозки</small></span>
-        </label>
-        <label :class="{ selected: role === 'driver' }">
-          <input v-model="role" type="radio" value="driver" />
-          <span class="role-symbol">▰</span>
-          <span><strong>Водитель</strong><small>Принимать заказы</small></span>
-        </label>
-        <label :class="{ selected: role === 'loader' }">
-          <input v-model="role" type="radio" value="loader" />
-          <span class="role-symbol">▣</span>
-          <span><strong>Грузчик</strong><small>Предлагать услуги</small></span>
-        </label>
-      </div>
-
-      <p v-if="role === 'loader'" class="info-banner">
-        Грузчик после регистрации сразу попадает в свой кабинет: там видно заявки заказчиков на погрузку, разгрузку и переезды, на которые можно откликаться.
-      </p>
-
+      <nav class="auth-tabs" aria-label="Авторизация">
+        <span class="auth-tab is-current" aria-current="page">Регистрация</span>
+        <RouterLink class="auth-tab" to="/login">Вход</RouterLink>
+      </nav>
       <form class="registration-form" @submit.prevent="submit">
-        <div class="form-grid">
+        <div class="registration-fields">
           <label class="form-field">
             <span>Фамилия</span>
-            <input v-model="surname" autocomplete="family-name" required />
+            <input v-model="surname" autocomplete="family-name" placeholder="Фамилия" required />
           </label>
           <label class="form-field">
             <span>Имя</span>
-            <input v-model="name" autocomplete="given-name" required />
-          </label>
-          <label v-if="role === 'driver'" class="form-field">
-            <span>Отчество <small>(при наличии)</small></span>
-            <input v-model="patronymic" autocomplete="additional-name" />
+            <input v-model="name" autocomplete="given-name" placeholder="Имя" required />
           </label>
           <label class="form-field">
             <span>Телефон</span>
@@ -218,7 +207,7 @@ onMounted(loadTransportOptions);
               type="tel"
               inputmode="numeric"
               autocomplete="tel"
-              placeholder="+7 999 999 99 99"
+              placeholder="Телефон"
               required
               pattern="\+7\s\d{3}\s\d{3}\s\d{2}\s\d{2}"
               @input="phone = formatPhoneInput(phone)"
@@ -226,103 +215,134 @@ onMounted(loadTransportOptions);
           </label>
           <label class="form-field">
             <span>Пароль</span>
-            <input v-model="password" type="password" autocomplete="new-password" minlength="6" required />
+            <span class="auth-password-wrap">
+              <input v-model="password" :type="passwordVisible ? 'text' : 'password'" autocomplete="new-password" minlength="6" placeholder="Пароль" required />
+              <button
+                class="password-visibility"
+                type="button"
+                :aria-label="passwordVisible ? 'Скрыть пароль' : 'Показать пароль'"
+                @click="passwordVisible = !passwordVisible"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  <path v-if="!passwordVisible" d="m4 20 16-16" />
+                </svg>
+              </button>
+            </span>
           </label>
-          <label class="form-field">
-            <span>Повторите пароль</span>
-            <input v-model="passwordConfirmation" type="password" autocomplete="new-password" minlength="6" required />
+        </div>
+
+        <div class="role-options" role="radiogroup" aria-label="Роль аккаунта">
+          <label :class="{ selected: role === 'customer' }">
+            <input v-model="role" type="radio" value="customer" />
+            <span>Заказчик</span>
+          </label>
+          <label :class="{ selected: role === 'driver' }">
+            <input v-model="role" type="radio" value="driver" />
+            <span>Водитель</span>
+          </label>
+          <label :class="{ selected: role === 'loader' }">
+            <input v-model="role" type="radio" value="loader" />
+            <span>Грузчик</span>
           </label>
         </div>
 
         <template v-if="role === 'driver'">
-          <div class="form-section-heading">
-            <h2>Водительские права</h2>
-            <span>Можно заполнить позже в профиле</span>
-          </div>
-          <div class="form-grid">
+          <details class="registration-extra">
+            <summary>Права и техника <span>(можно позже)</span></summary>
             <label class="form-field">
-              <span>Серия и номер</span>
-              <input
-                v-model="licenseNumber"
-                placeholder="55 55 555555"
-                pattern="\d{2}\s\d{2}\s\d{6}"
-                @input="licenseNumber = formatLicenseNumber(licenseNumber)"
-              />
+              <span>Отчество (при наличии)</span>
+              <input v-model="patronymic" autocomplete="additional-name" placeholder="Отчество (при наличии)" />
             </label>
-            <label class="form-field">
-              <span>Дата выдачи</span>
-              <input v-model="licenseDate" type="date" />
-            </label>
-          </div>
-          <fieldset class="license-categories">
-            <legend>Категории</legend>
-            <label v-for="category in categories" :key="category">
-              <input v-model="licenseCategories" type="checkbox" :value="category" />
-              <span>{{ category }}</span>
-            </label>
-          </fieldset>
-          <label class="checkbox-row">
-            <input v-model="hasLoaders" type="checkbox" />
-            <span>Есть свои грузчики</span>
-          </label>
-          <label v-if="hasLoaders" class="form-field loaders-count">
-            <span>Количество грузчиков</span>
-            <input v-model.number="loadersCount" type="number" min="1" required />
-          </label>
-
-          <div class="form-section-heading">
-            <h2>Спецтехника</h2>
-            <button class="text-link" type="button" @click="addVehicle">+ Добавить машину</button>
-          </div>
-          <p v-if="catalogError" class="form-error" role="alert">
-            {{ catalogError }} <button class="inline-button" type="button" @click="loadTransportOptions">Повторить</button>
-          </p>
-          <div v-for="(vehicle, index) in vehicles" :key="index" class="vehicle-draft">
-            <div class="vehicle-draft-heading">
-              <strong>Транспорт {{ index + 1 }}</strong>
-              <button class="inline-button remove-vehicle" type="button" @click="removeVehicle(index)">Удалить</button>
-            </div>
             <div class="form-grid">
               <label class="form-field">
-                <span>Вид спецтехники</span>
-                <select v-model="vehicle.modeTransportId" required>
-                  <option value="" disabled>Выберите вид</option>
-                  <option v-for="transport in transportTypes" :key="transport.id" :value="String(transport.id)">
-                    {{ transport.name }}
-                  </option>
-                </select>
+                <span>Серия и номер</span>
+                <input
+                  v-model="licenseNumber"
+                  placeholder="55 55 555555"
+                  pattern="\d{2}\s\d{2}\s\d{6}"
+                  @input="licenseNumber = formatLicenseNumber(licenseNumber)"
+                />
               </label>
               <label class="form-field">
-                <span>Марка</span>
-                <input v-model="vehicle.mark" required />
-              </label>
-              <label class="form-field">
-                <span>Модель</span>
-                <input v-model="vehicle.model" required />
-              </label>
-              <label class="form-field">
-                <span>VIN / номер кузова</span>
-                <input v-model="vehicle.vin" required />
-              </label>
-              <label class="form-field file-field">
-                <span>Фото (до 2 МБ)</span>
-                <input type="file" accept="image/jpeg,image/png" @change="setPhoto(index, $event)" />
+                <span>Дата выдачи</span>
+                <input v-model="licenseDate" type="date" />
               </label>
             </div>
-          </div>
+            <fieldset class="license-categories">
+              <legend>Категории</legend>
+              <label v-for="category in categories" :key="category">
+                <input v-model="licenseCategories" type="checkbox" :value="category" />
+                <span>{{ category }}</span>
+              </label>
+            </fieldset>
+            <label class="checkbox-row">
+              <input v-model="hasLoaders" type="checkbox" />
+              <span>Есть свои грузчики</span>
+            </label>
+            <label v-if="hasLoaders" class="form-field loaders-count">
+              <span>Количество грузчиков</span>
+              <input v-model.number="loadersCount" type="number" min="1" required />
+            </label>
+
+            <div class="form-section-heading">
+              <h2>Спецтехника</h2>
+              <button class="text-link" type="button" @click="addVehicle">+ Добавить машину</button>
+            </div>
+            <p v-if="catalogError" class="form-error" role="alert">
+              {{ catalogError }} <button class="inline-button" type="button" @click="loadTransportOptions">Повторить</button>
+            </p>
+            <div v-for="(vehicle, index) in vehicles" :key="index" class="vehicle-draft">
+              <div class="vehicle-draft-heading">
+                <strong>Транспорт {{ index + 1 }}</strong>
+                <button class="inline-button remove-vehicle" type="button" @click="removeVehicle(index)">Удалить</button>
+              </div>
+              <div class="form-grid">
+                <label class="form-field">
+                  <span>Вид спецтехники</span>
+                  <select v-model="vehicle.modeTransportId" required>
+                    <option value="" disabled>Выберите вид</option>
+                    <option v-for="transport in transportTypes" :key="transport.id" :value="String(transport.id)">
+                      {{ transport.name }}
+                    </option>
+                  </select>
+                </label>
+                <label class="form-field"><span>Марка</span><input v-model="vehicle.mark" required /></label>
+                <label class="form-field"><span>Модель</span><input v-model="vehicle.model" required /></label>
+                <label class="form-field"><span>VIN / номер кузова</span><input v-model="vehicle.vin" required /></label>
+                <label class="form-field file-field">
+                  <span>Фото (до 2 МБ)</span>
+                  <input type="file" accept="image/jpeg,image/png" @change="setPhoto(index, $event)" />
+                </label>
+              </div>
+            </div>
+          </details>
         </template>
 
         <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
         <button class="button button-yellow registration-submit" type="submit" :disabled="isSubmitting">
           {{ isSubmitting ? 'Создаём аккаунт…' : 'Зарегистрироваться' }}
-          <span aria-hidden="true">→</span>
         </button>
       </form>
-
-      <p class="auth-switch">
-        Уже зарегистрированы?
-        <RouterLink to="/login">Войти</RouterLink>
-      </p>
+    </div>
+    <div v-if="completionDialog && completionRole" class="cabinet-modal-backdrop">
+      <section class="cabinet-modal onboarding-modal" role="dialog" aria-modal="true" aria-labelledby="registration-complete-title">
+        <span class="cabinet-modal-mark" aria-hidden="true">✓</span>
+        <p class="eyebrow eyebrow-dark">Аккаунт создан</p>
+        <h2 id="registration-complete-title">Завершите настройку профиля</h2>
+        <p v-if="completionRole === 'driver'">
+          Проверьте данные водительского удостоверения и добавьте спецтехнику, если ещё не сделали этого.
+        </p>
+        <p v-else>
+          Перейдите в кабинет грузчика, чтобы посмотреть услуги и доступные заявки.
+        </p>
+        <p v-if="completionNotice" class="form-error" role="alert">{{ completionNotice }}</p>
+        <RouterLink class="button button-yellow" :to="completionPath">
+          {{ completionRole === 'driver' ? 'Заполнить профиль' : 'Открыть кабинет грузчика' }}
+        </RouterLink>
+        <button class="onboarding-later" type="button" @click="openRegisteredCabinet">Сделать это позже</button>
+      </section>
     </div>
   </section>
 </template>

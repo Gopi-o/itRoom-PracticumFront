@@ -2,11 +2,12 @@
 import CabinetFrame from '../../components/cabinet/CabinetFrame.vue';
 
 const items = [
-  { to: '/cabinet/loader', label: 'Обзор' },
-  { to: '/cabinet/loader/orders', label: 'Заказы' },
-  { to: '/cabinet/loader/services', label: 'Услуги' },
-  { to: '/cabinet/loader/wallet', label: 'Кошелёк' },
-];
+  { to: '/cabinet/loader/profile', label: 'Мой профиль', icon: 'profile' },
+  { to: '/cabinet/loader/messages', label: 'Сообщения', icon: 'messages' },
+  { to: '/cabinet/loader/services', label: 'Спецтехника', icon: 'fleet' },
+  { to: '/cabinet/loader/wallet', label: 'Финансы', icon: 'finance' },
+  { to: '/cabinet/loader/settings', label: 'Настройки', icon: 'settings' },
+] as const;
 </script>
 
 <template>

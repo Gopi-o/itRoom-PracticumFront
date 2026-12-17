@@ -2,10 +2,10 @@
 import CabinetFrame from '../../components/cabinet/CabinetFrame.vue';
 
 const items = [
-  { to: '/cabinet/admin', label: 'Сводка' },
-  { to: '/cabinet/admin/orders', label: 'Техника' },
-  { to: '/cabinet/admin/materials', label: 'Материалы' },
-];
+  { to: '/cabinet/admin', label: 'Сводка', icon: 'profile' },
+  { to: '/cabinet/admin/orders', label: 'Техника', icon: 'fleet' },
+  { to: '/cabinet/admin/materials', label: 'Материалы', icon: 'settings' },
+] as const;
 </script>
 
 <template>

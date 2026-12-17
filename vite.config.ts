@@ -4,12 +4,11 @@ import vue from '@vitejs/plugin-vue';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const target = env.VITE_API_TARGET || 'https://prof.itroom18.ru';
-  const mountedAtApi = target.includes('prof.itroom18.ru');
   const apiProxy = {
     target,
     changeOrigin: true,
     secure: true,
-    rewrite: mountedAtApi ? (path: string) => `/api${path}` : undefined,
+    rewrite: (path: string) => `/api${path}`,
   };
 
   return {

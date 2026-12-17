@@ -18,18 +18,23 @@ const vehicles = computed(() => authStore.state.user?.vehicles?.length || 0);
 
     <div class="cabinet-metrics">
       <article class="workspace-card">
-        <span>Статус</span>
-        <strong>{{ authStore.state.user ? (online ? 'На линии' : 'Не на линии') : '—' }}</strong>
+        <span>Заработок сегодня</span>
+        <strong>— ₽</strong>
+        <small>Статистика пока не подключена</small>
       </article>
       <article class="workspace-card">
-        <span>Техника в профиле</span>
-        <strong>{{ authStore.state.user ? vehicles : '—' }}</strong>
+        <span>Время на смене</span>
+        <strong>—</strong>
+        <small>{{ online ? 'Смена открыта' : 'Смена не начата' }}</small>
       </article>
       <article class="workspace-card">
-        <span>Базовая комиссия</span>
-        <strong>15%</strong>
+        <span>Заказов сегодня</span>
+        <strong>—</strong>
+        <small>Счётчик появится с API статистики</small>
       </article>
     </div>
+
+    <p class="cabinet-copy">Техника в профиле: {{ authStore.state.user ? vehicles : '—' }}. Базовая комиссия — 15%.</p>
 
     <section class="workspace-card cabinet-block">
       <h2>Комиссия за день</h2>
